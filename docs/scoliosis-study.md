@@ -103,87 +103,78 @@ this disposable setup. The iPhone must be able to reach the backend.
 The development bundle identifier is `se.gu.skoliosrorelse`. Android builds
 are verification artifacts; the study's Health collection is iPhone-only.
 
-## Remote test deployment
+## Optional identity overrides — 2026-11-10
 
-On 2026-11-10, the test API at `https://movement-api.test.appadem.in` was rebuilt
-and deployed from `test-scolios-2` using image
-`registry.k8s.gu.se/appademin/movement-api:0.0.6-scolios-simulation`, digest
-`sha256:8135d5051786cecce8b008900856d400befb74c3831e86cc00ac0a556031fd51`.
-OpenShift reports one ready replica with zero restarts. The pod image digest
-matches the published image.
+The owner requested normal behavior for every identity, with optional
+`test_identity_mappings` substitutions after real BankID authentication.
+Unmapped participants and guardians use their real personal numbers. A mapped
+child can invite a real guardian directly; guardian mappings are optional and
+selected by the invited replacement number. Participant mappings do not affect
+that person's real guardian identity.
 
-The simulation uses `/pb/pb_data/simulation-v1` on the existing Bound PVC and
-Secret `movement-study-keys-simulation-v1`. The previous ordinary test database
-and original keyring remain intact. The base `deploy/` manifest retains image
-`0.0.4-scolios-test` for returning to that ordinary test environment.
+Removed the separate build tag, runtime enable flags, deployment ID, special
+headers, mode-specific errors, preview cases and deployment overlay. The ordinary
+`deploy/` manifest builds `0.0.7-scolios-test`. Mapping edits still invalidate
+sessions/approvals tied to the previous revision and start fresh mapped participant
+progress. The original authenticated provider identity remains encrypted in evidence.
 
-The init container published `scoliosis-kontoapi-v1` as current (record
-`94xbayvqplwfdvf`). Public HTTPS health returned 200 with
-`X-Study-Simulation: scoliosis-test-v1`; anonymous session and consent requests
-returned 401, and mapping-collection access returned 403. The administration
-page returned 200. The in-pod KontoAPI diagnostic created an authentication order,
-retrieved its QR image and received pending status without creating a participant
-session or consent.
+The upgrade preserves the active database at `/pb/pb_data/simulation-v1` and
+Secret `movement-study-keys-simulation-v1`. These existing resource names are
+storage compatibility details, not modes. The schema migration removes old mode
+fields, copies mapping revisions, retains participant IDs and leaves encrypted
+evidence unchanged. Consent remains `scoliosis-kontoapi-v1`; study eligibility
+and the under-15 guardian threshold are unchanged.
 
-The database's existing superuser and mapping were retained. Enter or edit
-mappings in `test_identity_mappings`; see
-[test identities](test-identities.md). Real BankID completion, explicit consent,
-guardian approval and HealthKit remain device checks. This is a test deployment,
-not approval for recruitment.
+See [optional identity setup](test-identities.md) and
+[deployment commands](test-deployment.md). Deployed the ordinary image `0.0.7-scolios-test` on 2026-11-10, digest
+`sha256:c3337788e24eff48718fe344cb671a5a4ab4a8d44e53ecfc1a9d7ce6d6a17b0a`.
+The rollout completed with one ready replica, the original database/keyring, and
+no mode environment variables. HTTPS health returned 200 without a mode header;
+anonymous session/consent returned 401 and mapping access returned 403. The
+in-pod KontoAPI diagnostic created an order, retrieved a QR image and received
+pending status without creating consent.
 
-At the owner's request, this rollout removes `simulation_state` and its startup
-checks, plus all app and guardian-page simulation banners. The removal migration
-was verified in the live database: zero marker collections, with unchanged counts
-for the superuser, mapping, participants, authentication and consent records, and
-all 13 questions. No keyring or study database was replaced.
+Verification: `go test ./...`, `go test -race ./...` and the Go build passed;
+Flutter analysis, all 162 tests, Android release and iOS simulator builds passed.
+All 13 Python helper tests passed with Python 3.13 and Pillow 13. The fresh
+`app_report.html` has 78 views and 82 screenshots covering all 13 questions.
+Every capture and the additional small-phone/2× text continuations were visually
+reviewed. Report search, image enlargement and offline embedded images passed
+in Chrome. Real BankID completion, explicit guardian approval and HealthKit
+remain physical-device checks.
 
-Mapping creation previously rejected `YYYYMMDD-XXXX` before PocketBase could show
-the field error, producing the generic “Failed to create record” message. Creation
-and updates now accept that format and surrounding whitespace, store 12 digits,
-and show field-specific validation messages. Regression tests cover the dashboard
-payload, normalized identity lookup, invalid dates and malformed input.
+## Temporary App Review login restored — 2026-11-17
 
-## Test identity deployment preparation — 2026-11-10
+The owner reversed the removal and requested Test login again. The introduction
+and initial BankID screen offer **Test login**, creating a real random database
+account with `testLogin: true` and no personal number. Retries reuse the same
+account; a new login creates a new ID. Explicit consent, treatment questions,
+Health preview, uploads, receipts and withdrawal use the ordinary paths.
+Review accounts need no guardians, have an unknown gender category and record
+test authentication without a fabricated BankID result. Optional identity
+mappings for real BankID remain unchanged.
 
-The owner requested editable real-to-test BankID mappings. `test-scolios-2`
-implements the private `test_identity_mappings` collection with participant and
-guardian roles. Mapping edits invalidate previous sessions/approvals and start
-fresh participant progress. Real KontoAPI authentication evidence remains
-unchanged. Study eligibility stays 10–30, with guardian approval below 15.
-The equivalent collection workflow is also maintained on `main`, adapted to
-that branch's direct signing implementation.
+See [reviewer steps](app-review-login.md). The forward migration restores the
+optional personal-number field even if the removal migration ran locally.
+Existing accounts, answers, uploads and encrypted evidence remain intact.
 
-`bash scripts/prepare-scoliosis-simulation.sh` built the local `linux/amd64`
-image `registry.k8s.gu.se/appademin/movement-api:0.0.6-scolios-simulation` and
-rendered `build/scoliosis-simulation-manifest.yaml`. OpenShift server-side dry
-run passed. The overlay uses a separate directory on the existing PVC and a
-new evidence keyring, preserving the existing deployment's database. The owner
-subsequently authorized the push and rollout; deployed verification is recorded
-above. Follow [test identities](test-identities.md) to configure the new
-database's superuser and enter mappings through PocketBase.
+The agent did not deploy the removal and is not deploying this reversal.
+The last confirmed remote release was `0.0.8-scolios-test`, which supported
+Test login. The manifest now targets `0.0.10-scolios-test` for the owner's next
+deployment. Rebuild the app to restore the button in installed versions.
 
-Verification completed:
+Verification: Flutter analysis and all 172 tests passed, as did `go test ./...`,
+the Go build, and `go test -race . ./migrations`. The integration test covers
+random account creation, retry identity, consent, questionnaire answers, a real
+compressed upload, cross-account rejection, withdrawal and logout. Android
+release and iOS simulator builds passed; release configuration was regenerated
+for Xcode with version `1.1.1+6`, and the CocoaPods lockfiles match.
 
-- Ordinary and simulation backend suites, race checks, and both Go builds passed.
-  Tests include superuser mapping CRUD, closed participant access, revision
-  revocation, birthdays, provider failures and explicit one/two guardian approvals.
-- Flutter analysis and all 170 tests passed; Android release and iOS simulator
-  builds passed. Python report tests and changed helper syntax checks passed.
-- Container checks passed under arbitrary UID `1001230000`, group `0`, with a
-  read-only root filesystem: idempotent study-consent initialization, health 200
-  with the simulation header and anonymous session 401. The former marker-based
-  startup check has since been removed at the owner's request.
-- `api/.local/scoliosis-simulation/pb_data` contains all 13 study questions,
-  zero mappings and current `scoliosis-kontoapi-v1` consent matching the source
-  text and SHA-256. Existing local databases were retained.
-- The refreshed study report contains 84 views and 88 screenshots, including the
-  missing-mapping error and ordinary layouts without banners. All views/continuations and
-  small-phone/2× text captures were reviewed. Search, enlargement and offline
-  image loading passed in Chrome without console errors.
-
-Real BankID completion, guardian interaction and HealthKit permissions/data on
-an iPhone remain manual checks. The existing consent release conditions still
-apply to this test deployment.
+The fresh study report contains 81 views and 85 screenshots, including all 13
+questions. All captures and 49 additional small-phone/enlarged-text screenshots
+were visually reviewed. Its seven helper tests, offline images, search and image
+enlargement passed. Physical iPhone BankID handoff and HealthKit permissions were
+not retested; no signed archive or backend deployment was performed.
 
 ## Artwork
 

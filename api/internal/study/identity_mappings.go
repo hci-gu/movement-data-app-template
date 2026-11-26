@@ -10,67 +10,42 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
-func (s *Service) simulationHeaders(e *core.RequestEvent) error {
-	if s.simulation != nil {
-		e.Response.Header().Set("X-Study-Simulation", s.simulation.ID())
-	}
-	return e.Next()
-}
-
-func (s *Service) validSimulationUser(user *core.Record) bool {
-	return user.GetString("simulationRun") == s.simulation.ID()
-}
-
 // Recheck the persisted mapping when granting sessions or accepting/verifying
 // consent. The provider result is always the original authenticated identity.
-func (s *Service) validSimulationAuthentication(app core.App, id, role, personal, userID string) bool {
-	if s.simulation == nil {
-		return true
-	}
-	run, err := s.mappingSnapshot(app)
-	if err != nil {
-		return false
-	}
+func (s *Service) validAuthentication(app core.App, id, role, personal, userID string) bool {
 	r, err := app.FindRecordById("authentications", id)
-	if err != nil || r.GetString("simulationRun") != s.simulation.ID() || r.GetString("outcome") != "accepted" || r.GetString("purpose") != role || r.GetString("user") != userID {
+	if err != nil || r.GetString("outcome") != "accepted" || r.GetString("purpose") != role || r.GetString("user") != userID {
 		return false
 	}
 	var evidence AuthenticationEvidence
-	return s.Config.Open("authentication:"+id, r.GetString("evidenceCipher"), &evidence) == nil && evidence.Provider == "kontoapi" && evidence.SimulationRun == s.simulation.ID() && evidence.Result != nil && evidence.Result.Status == "complete" && run.Check(evidence.Result.PersonalNumber, role, personal, evidence.Simulation)
+	if s.Config.Open("authentication:"+id, r.GetString("evidenceCipher"), &evidence) != nil {
+		return false
+	}
+	if evidence.Provider == "testLogin" {
+		user, err := app.FindRecordById("users", userID)
+		return err == nil && role == "participant" && personal == "" && user.GetString("personalNumber") == "" && user.GetBool("testLogin") && evidence.TestLogin != nil && evidence.TestLogin.ParticipantID == userID && evidence.TestLogin.TokenKeyHash == hash(user.TokenKey()) && evidence.Result == nil && evidence.IdentityMapping == nil
+	}
+	run, err := s.mappingSnapshot(app)
+	return err == nil && evidence.Provider == "kontoapi" && evidence.TestLogin == nil && evidence.Result != nil && evidence.Result.Status == "complete" && run.Check(evidence.Result.PersonalNumber, role, personal, evidence.IdentityMapping)
 }
 
 func mappingPersona(r *core.Record) testidentity.Persona {
 	return testidentity.Persona{ID: r.Id, Role: r.GetString("role"), ActorPersonalNumber: r.GetString("realPersonalNumber"), PersonalNumber: r.GetString("testPersonalNumber"), Revision: r.GetString("revision")}
 }
 
-func (s *Service) mappingSnapshot(app core.App) (*testidentity.Run, error) {
-	if s.simulation == nil {
-		return nil, nil
-	}
+func (s *Service) mappingSnapshot(app core.App) (*testidentity.Mappings, error) {
 	rows, err := app.FindAllRecords("test_identity_mappings")
 	if err != nil {
 		return nil, err
 	}
-	file := testidentity.File{RunID: s.simulation.ID()}
+	var personas []testidentity.Persona
 	for _, r := range rows {
-		file.Personas = append(file.Personas, mappingPersona(r))
+		personas = append(personas, mappingPersona(r))
 	}
-	return testidentity.New(file)
-}
-
-func (s *Service) assignedGuardian(app core.App, personal string) error {
-	run, err := s.mappingSnapshot(app)
-	if err != nil {
-		return err
-	}
-	_, err = run.GuardianActor(personal)
-	return err
+	return testidentity.New(personas)
 }
 
 func (s *Service) guardianRevision(app core.App, personal string) (string, error) {
-	if s.simulation == nil {
-		return "", nil
-	}
 	run, err := s.mappingSnapshot(app)
 	if err != nil {
 		return "", err
@@ -80,16 +55,13 @@ func (s *Service) guardianRevision(app core.App, personal string) (string, error
 			return p.Revision, nil
 		}
 	}
-	return "", testidentity.ErrUnassigned
+	return "", nil
 }
 
 // Collection rules restrict all reads/writes to PocketBase superusers. Revisions
 // are server-owned: edits or deletion immediately revoke the previous mapping.
-func (s *Service) registerSimulationMappings() {
+func (s *Service) registerIdentityMappings() {
 	validate := func(e *core.RecordEvent) error {
-		if s.simulation == nil {
-			return apis.NewBadRequestError("Test mappings are disabled in this deployment.", nil)
-		}
 		fieldErrors := validation.Errors{}
 		for _, field := range []string{"realPersonalNumber", "testPersonalNumber"} {
 			value := strings.TrimSpace(e.Record.GetString(field))
@@ -112,14 +84,14 @@ func (s *Service) registerSimulationMappings() {
 		if err != nil {
 			return err
 		}
-		file := testidentity.File{RunID: s.simulation.ID()}
+		var personas []testidentity.Persona
 		for _, r := range rows {
 			if r.Id != e.Record.Id {
-				file.Personas = append(file.Personas, mappingPersona(r))
+				personas = append(personas, mappingPersona(r))
 			}
 		}
-		file.Personas = append(file.Personas, mappingPersona(e.Record))
-		if _, err = testidentity.New(file); err != nil {
+		personas = append(personas, mappingPersona(e.Record))
+		if _, err = testidentity.New(personas); err != nil {
 			return apis.NewBadRequestError("Cannot save test identity mapping: "+err.Error(), nil)
 		}
 		return e.Next()

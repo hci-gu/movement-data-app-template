@@ -21,14 +21,14 @@ spec:
                       claimName: movement-api-pv-claim
                 - name: study-keys
                   secret:
-                      secretName: movement-study-keys-test
+                      secretName: movement-study-keys-simulation-v1
                       defaultMode: 0440
                 - name: test-consent
                   configMap:
                       name: movement-test-consent
             initContainers:
                 - name: publish-test-consent
-                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.4-scolios-test'
+                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.10-scolios-test'
                   imagePullPolicy: Always
                   command: [/pb/app]
                   args:
@@ -38,7 +38,7 @@ spec:
                     - --version=scoliosis-kontoapi-v1
                     - --title=Rörelsemönster vid skolios
                     - --if-missing
-                    - --dir=/pb/pb_data
+                    - --dir=/pb/pb_data/simulation-v1
                   env:
                     - name: STUDY_SKIP_DOTENV
                       value: "1"
@@ -54,8 +54,11 @@ spec:
                           drop: [ALL]
             containers:
                 - name: movement-api
-                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.4-scolios-test'
+                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.10-scolios-test'
                   imagePullPolicy: Always
+                  # Retain the existing database and its original evidence keyring.
+                  command: [/pb/app]
+                  args: [serve, '--http=0.0.0.0:8080', '--dir=/pb/pb_data/simulation-v1']
                   startupProbe:
                       httpGet:
                           path: /api/health

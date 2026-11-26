@@ -21,7 +21,6 @@ def main():
     parser.add_argument("--trusted-proxies", default="", help="Exact ingress CIDRs; for a local tunnel use 127.0.0.1/32,::1/128")
     parser.add_argument("--check", action="store_true", help="Check live order/QR/status and exit; requires VPN")
     parser.add_argument("--prepare-only", action="store_true", help="Build and initialize the disposable database without contacting KontoAPI")
-    parser.add_argument("--simulation", action="store_true", help="Use a separate test-identity database; manage mappings in PocketBase")
     args = parser.parse_args()
     values = {}
     for line in ([] if args.prepare_only else args.credentials.read_text(encoding="utf-8").splitlines()):
@@ -33,7 +32,7 @@ def main():
         values[key.strip()] = value.strip()
     if not args.prepare_only and not all(values.get(key) for key in ("ak-test", "cid-test", "cs-test")):
         raise ValueError("Missing ak-test, cid-test or cs-test in the credentials file")
-    local = ROOT / "api" / ".local" / ("scoliosis-simulation" if args.simulation else "scoliosis-kontoapi")
+    local = ROOT / "api" / ".local" / "scoliosis-kontoapi"
     local.mkdir(parents=True, exist_ok=True)
     keyring = local / "study-keys.json"
     if not keyring.exists():
@@ -54,9 +53,7 @@ def main():
         "BANKID_PUBLIC_URL": args.public_url, "TRUSTED_PROXY_CIDRS": args.trusted_proxies,
     })
     binary = local / "app"
-    if args.simulation:
-        environment.update({"STUDY_DEPLOYMENT": "simulation", "STUDY_SIMULATION_ID": "scoliosis-local-v1"})
-    subprocess.run(["go", "build", "-tags", "study_simulation" if args.simulation else "", "-o", str(binary), "."], cwd=ROOT / "api", check=True)
+    subprocess.run(["go", "build", "-o", str(binary), "."], cwd=ROOT / "api", check=True)
     data = local / "pb_data"
     # Seed explicitly labelled study consent only on first initialization.
     first = not (data / "data.db").exists()

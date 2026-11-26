@@ -52,6 +52,7 @@ func testService(t *testing.T) (*Service, *fakeProvider, http.Handler) {
 	cfg := Config{PublicURL: "https://study.example", ActiveKey: "test", EncryptionKeys: map[string][]byte{"test": bytes.Repeat([]byte{1}, 32)}}
 	f := &fakeProvider{result: kontoapi.Result{Status: "pending"}}
 	s := &Service{App: app, Config: cfg, provider: f, attempts: map[string]*Attempt{}, rates: map[string]rateEntry{}, now: time.Now}
+	s.registerIdentityMappings()
 	ProtectRecords(app)
 	router, err := apis.NewRouter(app)
 	if err != nil {

@@ -1,10 +1,7 @@
-//go:build study_simulation
-
 package study
 
 import (
 	"app/internal/kontoapi"
-	"app/internal/testidentity"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -18,13 +15,168 @@ import (
 const testActor = "198001012384"
 const testOtherActor = "198201012384"
 
+func TestMappedChildCanUseRealGuardian(t *testing.T) {
+	for _, guardian := range []string{testActor, testOtherActor} {
+		t.Run(guardian, func(t *testing.T) {
+			s, f, h, _ := mappedService(t, "201201010004")
+			_, token, user := authenticate(t, s, f, h, testActor)
+			requireCode(t, h, "POST", "/api/consent/accept", token, acceptInput(t, s), 200)
+			requireCode(t, h, "POST", "/api/guardians", token, map[string]any{"personalNumber": guardian, "guardianCount": 1}, 201)
+			requests, err := s.guardianRequests(s.App, user.Id)
+			if err != nil || len(requests) != 1 {
+				t.Fatalf("guardian request missing: %v", err)
+			}
+			g, _, err := s.startGuardian(context.Background(), requests[0], "192.0.2.2")
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.result = kontoapi.Result{Status: "complete", PersonalNumber: guardian}
+			if err = s.advance(context.Background(), g); err != nil {
+				t.Fatal(err)
+			}
+			if g.Status != "accepted" || g.PersonalNumber != guardian || s.guardianEligible(s.App, user) {
+				t.Fatalf("real guardian authentication: %s %s", g.Status, g.Hint)
+			}
+			consent, err := s.activeAcceptance(s.App, user)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = s.approveGuardian(g, acceptInput(t, s), consent.Id); err != nil {
+				t.Fatal(err)
+			}
+			requireCode(t, h, "GET", "/protected-test", token, nil, 204)
+		})
+	}
+}
+
+func TestUnmappedParticipantsPassThroughAndMappingsAreOptional(t *testing.T) {
+	s, f, h := testService(t)
+	real := "200001010004"
+	_, originalToken, original := authenticate(t, s, f, h, real)
+	if original.GetString("personalNumber") != real {
+		t.Fatal("unmapped number changed")
+	}
+	requireCode(t, h, "POST", "/api/consent/accept", originalToken, acceptInput(t, s), 200)
+	mapping := addMapping(t, s, real, "201201010004", "participant")
+	requireCode(t, h, "GET", "/api/me", originalToken, nil, 401)
+	_, mappedToken, child := authenticate(t, s, f, h, real)
+	if child.Id == original.Id || child.GetString("personalNumber") != "201201010004" {
+		t.Fatal("override did not apply")
+	}
+	// Other real identities continue normally even while mappings exist.
+	_, otherToken, other := authenticate(t, s, f, h, "200101010004")
+	if other.GetString("personalNumber") != "200101010004" {
+		t.Fatal("unrelated identity changed")
+	}
+	requireCode(t, h, "POST", "/api/consent/accept", otherToken, acceptInput(t, s), 200)
+	if err := s.App.Delete(mapping); err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, h, "GET", "/api/me", mappedToken, nil, 401)
+	_, token, restored := authenticate(t, s, f, h, real)
+	if restored.Id != original.Id {
+		t.Fatal("real participant was not restored")
+	}
+	requireCode(t, h, "GET", "/protected-test", token, nil, 204)
+}
+
+func TestLegacyMappedEvidenceStillAuthorizes(t *testing.T) {
+	s, f, h, _ := mappedService(t, "200001010004")
+	a, token, user := authenticate(t, s, f, h, testActor)
+	requireCode(t, h, "POST", "/api/consent/accept", token, acceptInput(t, s), 200)
+	r, err := s.App.FindRecordById("authentications", a.AuthenticationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var evidence map[string]any
+	if err = s.Config.Open("authentication:"+r.Id, r.GetString("evidenceCipher"), &evidence); err != nil {
+		t.Fatal(err)
+	}
+	evidence["simulation"] = evidence["identityMapping"]
+	evidence["simulationRun"] = "old-run"
+	delete(evidence, "identityMapping")
+	cipher, err := s.Config.Seal("authentication:"+r.Id, evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Set("evidenceCipher", cipher)
+	if err = s.App.Save(r); err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, h, "GET", "/protected-test", token, nil, 204)
+	_, _, again := authenticate(t, s, f, h, testActor)
+	if again.Id != user.Id || !s.activeConsent(s.App, again) {
+		t.Fatal("upgrade lost existing progress")
+	}
+}
+
+func TestRealAndMappedGuardiansCanBeCombined(t *testing.T) {
+	s, f, h, _ := mappedService(t, "201201010004")
+	addMapping(t, s, testActor, "197001010001", "guardian")
+	_, token, user := authenticate(t, s, f, h, testActor)
+	requireCode(t, h, "POST", "/api/consent/accept", token, acceptInput(t, s), 200)
+	for i, personal := range []string{testActor, "197001010001"} {
+		requireCode(t, h, "POST", "/api/guardians", token, map[string]any{"personalNumber": personal, "guardianCount": 2}, 201)
+		requests, err := s.guardianRequests(s.App, user.Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, _, err := s.startGuardian(context.Background(), requests[i], "192.0.2.2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.result = kontoapi.Result{Status: "complete", PersonalNumber: testActor}
+		if err = s.advance(context.Background(), g); err != nil {
+			t.Fatal(err)
+		}
+		if g.Status != "accepted" || g.PersonalNumber != personal {
+			t.Fatal("wrong guardian identity")
+		}
+		consent, err := s.activeAcceptance(s.App, user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = s.approveGuardian(g, acceptInput(t, s), consent.Id); err != nil {
+			t.Fatal(err)
+		}
+		code := 403
+		if i == 1 {
+			code = 204
+		}
+		requireCode(t, h, "GET", "/protected-test", token, nil, code)
+	}
+}
+
+func TestUnmappedGuardianStillMustMatchInvitation(t *testing.T) {
+	s, f, h, _ := mappedService(t, "201201010004")
+	_, token, user := authenticate(t, s, f, h, testActor)
+	requireCode(t, h, "POST", "/api/consent/accept", token, acceptInput(t, s), 200)
+	requireCode(t, h, "POST", "/api/guardians", token, map[string]any{"personalNumber": testOtherActor, "guardianCount": 1}, 201)
+	requests, err := s.guardianRequests(s.App, user.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, _, err := s.startGuardian(context.Background(), requests[0], "192.0.2.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.result = kontoapi.Result{Status: "complete", PersonalNumber: testActor}
+	if err = s.advance(context.Background(), g); err != nil {
+		t.Fatal(err)
+	}
+	if g.Status != "rejected" || g.Hint != "guardianMismatch" {
+		t.Fatalf("wrong guardian allowed: %s %s", g.Status, g.Hint)
+	}
+	requireCode(t, h, "GET", "/protected-test", token, nil, 403)
+}
+
 func TestSuperuserCanManageMappingsThroughPocketBase(t *testing.T) {
-	s, f, h, mapping := simulationService(t, "200001010004")
+	s, f, h, mapping := mappedService(t, "200001010004")
 	admin, err := newRecord(s.App, "_superusers")
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin.Set("email", "simulation-admin@example.org")
+	admin.Set("email", "mapping-admin@example.org")
 	admin.SetPassword(randomSecret())
 	if err = s.App.Save(admin); err != nil {
 		t.Fatal(err)
@@ -119,15 +271,9 @@ func TestSuperuserCanManageMappingsThroughPocketBase(t *testing.T) {
 	requireCode(t, h, "DELETE", base+"/"+record.ID, token, nil, 204)
 }
 
-func simulationService(t *testing.T, personal string) (*Service, *fakeProvider, http.Handler, *core.Record) {
+func mappedService(t *testing.T, personal string) (*Service, *fakeProvider, http.Handler, *core.Record) {
 	t.Helper()
 	s, f, h := testService(t)
-	run, err := testidentity.New(testidentity.File{RunID: "test-run"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.simulation, s.Config.Simulation = run, run
-	s.registerSimulationMappings()
 	return s, f, h, addMapping(t, s, testActor, personal, "participant")
 }
 
@@ -149,8 +295,8 @@ func addMapping(t *testing.T, s *Service, real, fake, role string) *core.Record 
 	return r
 }
 
-func TestSimulationEvidenceConsentAndPrivateMapping(t *testing.T) {
-	s, f, h, _ := simulationService(t, "200001010004")
+func TestIdentityMappingEvidenceConsentAndPrivateMapping(t *testing.T) {
+	s, f, h, _ := mappedService(t, "200001010004")
 	a, token, user := authenticate(t, s, f, h, testActor)
 	if user.GetString("personalNumber") != "200001010004" || s.activeConsent(s.App, user) {
 		t.Fatal("wrong identity or implicit consent")
@@ -163,11 +309,11 @@ func TestSimulationEvidenceConsentAndPrivateMapping(t *testing.T) {
 	if err := s.Config.Open("authentication:"+r.Id, r.GetString("evidenceCipher"), &evidence); err != nil {
 		t.Fatal(err)
 	}
-	if evidence.Result.Raw != testActor+":Test:Person" || evidence.Result.PersonalNumber != testActor || evidence.Simulation.PersonalNumber != user.GetString("personalNumber") || evidence.SimulationRun != "test-run" {
+	if evidence.Result.Raw != testActor+":Test:Person" || evidence.Result.PersonalNumber != testActor || evidence.IdentityMapping.PersonalNumber != user.GetString("personalNumber") {
 		t.Fatal("evidence not preserved")
 	}
 	w := questionnaireRequest(h, "GET", "/api/me", token, nil)
-	if strings.Contains(w.Body.String(), testActor) || strings.Contains(w.Body.String(), "simulationLabel") || w.Header().Get("X-Study-Simulation") != "test-run" {
+	if strings.Contains(w.Body.String(), testActor) || strings.Contains(w.Body.String(), "simulation") || w.Header().Get("X-Study-Simulation") != "" {
 		t.Fatal("unsafe session metadata")
 	}
 	for _, credential := range []string{"", token} {
@@ -178,7 +324,7 @@ func TestSimulationEvidenceConsentAndPrivateMapping(t *testing.T) {
 	if again.Id != user.Id {
 		t.Fatal("unchanged mapping lost progress")
 	}
-	evidence.Simulation.PersonalNumber = "201201010004"
+	evidence.IdentityMapping.PersonalNumber = "201201010004"
 	cipher, _ := s.Config.Seal("authentication:"+r.Id, evidence)
 	r.Set("evidenceCipher", cipher)
 	if err := s.App.Save(r); err != nil {
@@ -187,8 +333,8 @@ func TestSimulationEvidenceConsentAndPrivateMapping(t *testing.T) {
 	requireCode(t, h, "GET", "/api/me", token, nil, 401)
 }
 
-func TestSimulationMappingEditsResetIdentityAndRevokeOldSessions(t *testing.T) {
-	s, f, h, mapping := simulationService(t, "200001010004")
+func TestIdentityMappingMappingEditsResetIdentityAndRevokeOldSessions(t *testing.T) {
+	s, f, h, mapping := mappedService(t, "200001010004")
 	a, token, user := authenticate(t, s, f, h, testActor)
 	requireCode(t, h, "POST", "/api/consent/accept", token, acceptInput(t, s), 200)
 	originalRevision := mapping.GetString("revision")
@@ -200,7 +346,7 @@ func TestSimulationMappingEditsResetIdentityAndRevokeOldSessions(t *testing.T) {
 		t.Fatal("edit did not rotate revision")
 	}
 	requireCode(t, h, "GET", "/api/me", token, nil, 401)
-	if s.activeConsent(s.App, user) || s.validSimulationAuthentication(s.App, a.AuthenticationID, "participant", user.GetString("personalNumber"), user.Id) {
+	if s.activeConsent(s.App, user) || s.validAuthentication(s.App, a.AuthenticationID, "participant", user.GetString("personalNumber"), user.Id) {
 		t.Fatal("old mapping still valid")
 	}
 	_, minorToken, minor := authenticate(t, s, f, h, testActor)
@@ -228,15 +374,15 @@ func TestSimulationMappingEditsResetIdentityAndRevokeOldSessions(t *testing.T) {
 	if err = s.advance(context.Background(), next); err != nil {
 		t.Fatal(err)
 	}
-	if next.Status != "rejected" || next.Hint != "testIdentityUnassigned" {
-		t.Fatal("deleted mapping fell through to real identity")
+	if next.Status != "rejected" || next.Hint != "ageIneligible" || next.PersonalNumber != testActor {
+		t.Fatal("deleted mapping did not restore the real identity and its age rules")
 	}
 }
 
-func TestSimulationOneActorAndExplicitGuardianApprovals(t *testing.T) {
+func TestIdentityMappingOneActorAndExplicitGuardianApprovals(t *testing.T) {
 	for _, count := range []int{1, 2} {
 		t.Run(string(rune('0'+count)), func(t *testing.T) {
-			s, f, h, _ := simulationService(t, "201201010004")
+			s, f, h, _ := mappedService(t, "201201010004")
 			g1 := addMapping(t, s, testActor, "197001010001", "guardian")
 			addMapping(t, s, testActor, "197201010002", "guardian")
 			addMapping(t, s, testActor, "201501010003", "guardian")
@@ -315,7 +461,7 @@ func TestSimulationOneActorAndExplicitGuardianApprovals(t *testing.T) {
 	}
 }
 
-func TestSimulationAgeBoundariesAndProviderFailures(t *testing.T) {
+func TestIdentityMappingAgeBoundariesAndProviderFailures(t *testing.T) {
 	for _, tc := range []struct {
 		pn                 string
 		accepted, guardian bool
@@ -326,7 +472,7 @@ func TestSimulationAgeBoundariesAndProviderFailures(t *testing.T) {
 		{"199511110004", true, false}, {"199511100004", false, false},
 	} {
 		t.Run(tc.pn, func(t *testing.T) {
-			s, f, _, _ := simulationService(t, tc.pn)
+			s, f, _, _ := mappedService(t, tc.pn)
 			s.now = func() time.Time { return time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC) }
 			a, err := s.Start(context.Background(), StartInput{ClientSecret: randomSecret(), Mode: "qr"}, "192.0.2.1")
 			if err != nil {
@@ -347,17 +493,15 @@ func TestSimulationAgeBoundariesAndProviderFailures(t *testing.T) {
 			}
 		})
 	}
-	for _, failure := range []string{"unassigned", "invalid", "failed", "expired", "cancelled"} {
+	for _, failure := range []string{"invalid", "failed", "expired", "cancelled"} {
 		t.Run(failure, func(t *testing.T) {
-			s, f, _, _ := simulationService(t, "200001010004")
+			s, f, _, _ := mappedService(t, "200001010004")
 			a, err := s.Start(context.Background(), StartInput{ClientSecret: randomSecret(), Mode: "qr"}, "192.0.2.1")
 			if err != nil {
 				t.Fatal(err)
 			}
 			f.result = kontoapi.Result{Status: "complete", PersonalNumber: testActor}
 			switch failure {
-			case "unassigned":
-				f.result.PersonalNumber = testOtherActor
 			case "invalid":
 				f.result.PersonalNumber = "invalid"
 			case "failed":
@@ -379,8 +523,8 @@ func TestSimulationAgeBoundariesAndProviderFailures(t *testing.T) {
 	}
 }
 
-func TestSimulationMappingValidation(t *testing.T) {
-	s, _, h, mapping := simulationService(t, "200001010004")
+func TestIdentityMappingMappingValidation(t *testing.T) {
+	s, _, h, mapping := mappedService(t, "200001010004")
 	for _, change := range []struct{ field, value string }{{"testPersonalNumber", testActor}, {"testPersonalNumber", "200102300004"}, {"role", "admin"}} {
 		copy, _ := s.App.FindRecordById("test_identity_mappings", mapping.Id)
 		copy.Set(change.field, change.value)
@@ -390,13 +534,4 @@ func TestSimulationMappingValidation(t *testing.T) {
 	}
 	// Invalid rows cannot weaken closed collection API rules.
 	requireCode(t, h, "GET", "/api/collections/test_identity_mappings/records/"+mapping.Id, "", nil, 403)
-	normal, _, _ := testService(t)
-	normal.registerSimulationMappings()
-	r, _ := newRecord(normal.App, "test_identity_mappings")
-	r.Set("realPersonalNumber", testActor)
-	r.Set("testPersonalNumber", "200001010004")
-	r.Set("role", "participant")
-	if err := normal.App.Save(r); err == nil {
-		t.Fatal("mapping saved in ordinary deployment")
-	}
 }

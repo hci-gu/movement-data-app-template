@@ -1,6 +1,7 @@
 package study
 
 import (
+	"app/internal/kontoapi"
 	"app/internal/questionnaires"
 	"bytes"
 	"encoding/json"
@@ -88,6 +89,14 @@ func questionnaireUser(t *testing.T, app core.App, personal string, consent bool
 	event.Set("outcome", "accepted")
 	event.Set("attemptId", randomSecret())
 	event.Set("receivedAt", time.Now().Unix())
+	if err = app.Save(event); err != nil {
+		t.Fatal(err)
+	}
+	cipher, err := questionnaireConfig().Seal("authentication:"+event.Id, AuthenticationEvidence{Provider: "kontoapi", Result: &kontoapi.Result{Status: "complete", PersonalNumber: personal}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event.Set("evidenceCipher", cipher)
 	if err = app.Save(event); err != nil {
 		t.Fatal(err)
 	}

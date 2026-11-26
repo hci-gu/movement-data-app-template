@@ -36,6 +36,10 @@ func adult(personalNumber string, now time.Time) bool {
 	return atLeastAge(personalNumber, now, 18)
 }
 
+func (s *Service) canConsentIndependently(user *core.Record) bool {
+	return user.GetBool("testLogin") || atLeastAge(user.GetString("personalNumber"), s.now(), 15)
+}
+
 func atLeastAge(personalNumber string, now time.Time, years int) bool {
 	if !personalNumberPattern.MatchString(personalNumber) {
 		return false
@@ -67,7 +71,7 @@ func (s *Service) guardianApproved(app core.App, request *core.Record, version s
 	if err != nil {
 		return false
 	}
-	approval, err := app.FindFirstRecordByFilter("guardian_approvals", "request={:request} && consent={:consent} && simulationRevision={:revision}", dbx.Params{"request": request.Id, "consent": consent.Id, "revision": revision})
+	approval, err := app.FindFirstRecordByFilter("guardian_approvals", "request={:request} && consent={:consent} && mappingRevision={:revision}", dbx.Params{"request": request.Id, "consent": consent.Id, "revision": revision})
 	if err != nil {
 		return false
 	}
@@ -75,7 +79,7 @@ func (s *Service) guardianApproved(app core.App, request *core.Record, version s
 	if s.Config.Open("guardian:"+approval.Id, approval.GetString("evidenceCipher"), &evidence) != nil {
 		return false
 	}
-	if evidence.SimulationRun != s.simulation.ID() || !s.validSimulationAuthentication(app, evidence.AuthenticationID, "guardian", request.GetString("personalNumber"), user.Id) {
+	if !s.validAuthentication(app, evidence.AuthenticationID, "guardian", request.GetString("personalNumber"), user.Id) {
 		return false
 	}
 	doc, err := app.FindRecordById("consent_texts", version)
@@ -87,7 +91,7 @@ func guardianVisibleText(user, doc *core.Record) string {
 }
 
 func (s *Service) guardianEligible(app core.App, user *core.Record) bool {
-	if atLeastAge(user.GetString("personalNumber"), s.now(), 15) {
+	if s.canConsentIndependently(user) {
 		return true
 	}
 	count := user.GetInt("guardianCount")
@@ -127,17 +131,14 @@ func (s *Service) guardianStatus(user *core.Record) (map[string]any, error) {
 	for _, request := range requests {
 		items = append(items, map[string]any{"id": request.Id, "personalNumber": request.GetString("personalNumber"), "approved": s.guardianApproved(s.App, request, doc.Id), "link": s.Config.PublicURL + "/guardian/" + request.Id})
 	}
-	return map[string]any{"eligible": s.activeConsent(s.App, user) && s.guardianEligible(s.App, user), "adult": atLeastAge(user.GetString("personalNumber"), s.now(), 15), "guardianCount": user.GetInt("guardianCount"), "requests": items}, nil
+	return map[string]any{"eligible": s.activeConsent(s.App, user) && s.guardianEligible(s.App, user), "adult": s.canConsentIndependently(user), "guardianCount": user.GetInt("guardianCount"), "requests": items}, nil
 }
 
 func (s *Service) createGuardianRequest(user *core.Record, personalNumber string, count int) (map[string]any, error) {
-	if err := s.assignedGuardian(s.App, personalNumber); err != nil {
-		return nil, problem(400, "testIdentityUnassigned", "Ingen testperson är tilldelad den här vårdnadshavaren.")
-	}
 	if !personalNumberPattern.MatchString(personalNumber) || !adult(personalNumber, s.now()) || personalNumber == user.GetString("personalNumber") || count < 1 || count > 2 {
 		return nil, problem(400, "invalidGuardian", "Enter an adult guardian's 12-digit personal number and choose one or two guardians.")
 	}
-	if atLeastAge(user.GetString("personalNumber"), s.now(), 15) {
+	if s.canConsentIndependently(user) {
 		return nil, problem(409, "alreadyEligible", "Guardian permission is not needed.")
 	}
 	var created *core.Record
@@ -183,7 +184,6 @@ func (s *Service) createGuardianRequest(user *core.Record, personalNumber string
 		created.Set("user", fresh.Id)
 		created.Set("slot", len(requests)+1)
 		created.Set("personalNumber", personalNumber)
-		created.Set("simulationRun", s.simulation.ID())
 		return tx.Save(created)
 	})
 	if err != nil {

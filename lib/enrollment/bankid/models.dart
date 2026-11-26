@@ -92,8 +92,6 @@ String bankIdMessage(BankIdAttempt order) {
         'Appen har avbrutit förfrågan. Avbryt även i BankID om det fortfarande är öppet.',
     'cancelled': 'Appen har avbrutit förfrågan.',
     'ageIneligible': 'Studien vänder sig till personer mellan 10 och 30 år.',
-    'testIdentityUnassigned':
-        'Ingen testidentitet är kopplad till ditt BankID för den här rollen. Kontakta testansvarig.',
     'invalidIdentity':
         'Din identitet kunde inte bekräftas. Starta en ny förfrågan.',
     'startFailed':

@@ -1,5 +1,3 @@
-//go:build study_simulation
-
 package study
 
 import (
@@ -12,8 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func registerSimulationCommands(app *pocketbase.PocketBase) {
-	root := &cobra.Command{Use: "simulation", Short: "Test identity helpers (mappings are managed in PocketBase)"}
+func registerIdentityCommands(app *pocketbase.PocketBase) {
+	root := &cobra.Command{Use: "test-identity", Short: "Test identity helpers (mappings are managed in PocketBase)"}
 	var birthDate, serial string
 	identity := &cobra.Command{Use: "identity", Args: cobra.NoArgs, Short: "Generate a personal-number fixture from a birth date", RunE: func(cmd *cobra.Command, args []string) error {
 		birth, err := time.Parse("2006-01-02", birthDate)

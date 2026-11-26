@@ -22,15 +22,9 @@ func WriteGuardianPreviews(dir string, document Document) error {
 	if err := os.WriteFile(filepath.Join(dir, "qr.png"), qr, 0644); err != nil {
 		return err
 	}
-	for _, mode := range []string{"authenticating", "expired", "failed", "checking", "consent", "approved", "error", "simulation-consent", "simulation-authenticating"} {
+	for _, mode := range []string{"authenticating", "expired", "failed", "checking", "consent", "approved", "error"} {
 		page := guardianPageView{Mode: mode, StyleNonce: "demo", MobileLink: "#demo", DesktopLink: "#demo", QRURL: "qr.png?demo=1", StateURL: mode + ".json", RestartURL: "#demo", DoneURL: "consent.html", Document: &document, ParticipantSuffix: "2384", ConsentID: "demo", CSRF: "demo", ApproveURL: "#demo", Message: "Samtycket registrerades inte. Öppna inbjudan och läs det aktuella samtycket igen."}
 		if mode == "expired" || mode == "failed" {
-			page.Mode = "authenticating"
-		}
-		if mode == "simulation-consent" {
-			page.Mode = "consent"
-		}
-		if mode == "simulation-authenticating" {
 			page.Mode = "authenticating"
 		}
 		var body bytes.Buffer

@@ -8,5 +8,4 @@ secrets/*
 *.p12
 *.pfx
 *.key
-app
-app-simulation
+app*

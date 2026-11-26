@@ -8,7 +8,7 @@ It does not sign arbitrary text in BankID. See [architecture](bankid-signing-pla
 
 Connect this computer to the GU VPN before live testing. ADFS authentication was
 verified during implementation; the KontoAPI test host on port 9444 timed out
-without VPN. The [remote test deployment](test-deployment.md#deployed-verification--2026-11-03)
+without VPN. The [remote test deployment](test-deployment.md#verify-before-using-the-phone)
 has since verified live order creation, QR retrieval and pending status from the
 cluster; completing a BankID identity and accepting consent remain manual checks.
 
@@ -210,7 +210,7 @@ wrong guardian identity, and re-consent after a document change.
   receipts and errors; report search/enlargement worked with browser networking disabled.
 - The remote test backend was subsequently deployed and verified for live
   KontoAPI order creation, QR retrieval, pending status and local stop; see
-  [deployment verification](test-deployment.md#deployed-verification--2026-11-03).
+  [deployment verification](test-deployment.md#verify-before-using-the-phone).
   Completing an identity, accepting consent, guardian approval and physical-iPhone
   HealthKit remain manual checks. No production/study-content adaptation was performed.
 # Real BankID in the test deployment
@@ -218,4 +218,4 @@ wrong guardian identity, and re-consent after a document change.
 The study owner confirmed that GU's KontoAPI test host authenticates against
 production BankID. A test BankID identity cannot complete that flow. Use real
 BankID with [private test identity mappings](test-identities.md) for age and
-guardian scenarios in the isolated simulation deployment.
+guardian scenarios with optional identity overrides in the ordinary backend.

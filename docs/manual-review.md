@@ -1,12 +1,10 @@
 # Manual review of the restructured app
 
-For simulation builds, follow [test personas](test-identities.md). Verify the ordinary
-layout without simulation banners during authentication/consent, on the checklist
-and on guardian pages. Test
-one/two guardian gating with real BankID, wrong-identity rejection with distinct
-testers, mapping edits in PocketBase, and rejection of previous sessions/approvals
-after editing or deleting mappings. These physical
-device checks remain separate from automated provider fixtures.
+Follow [optional test identities](test-identities.md). Test normal unmapped login,
+a mapped child inviting an unmapped real guardian, an optional mapped guardian,
+and two approvals combining both. Verify wrong-identity rejection, mapping edits
+and deletion, and invalidation of sessions/approvals tied to a previous mapping.
+These physical-device checks remain separate from automated provider fixtures.
 
 Run against the backend containing your questionnaire definitions:
 
@@ -16,10 +14,11 @@ flutter run --dart-define-from-file=deploy/flutter-local.json
 
 The local default is `http://127.0.0.1:8091`. KontoAPI requires a manual return from BankID; see [BankID testing](bankid-testing.md).
 
-- [ ] Fresh launch shows introduction, one Continue action and optional study information.
+- [ ] Fresh launch shows introduction, Continue with BankID, the temporary Test login button and optional study information.
 - [ ] Apply [design and copy guidelines](design-guidelines.md): introduction artwork is centered in its size constraint; study, consent and checklist titles sit in a distinct navigation bar with a visible bottom separator before scrolling. Copy is factual and source-backed, without invented slogans or duplicated checklist headings.
 - [ ] Final study copy, contacts, assets and consent contain no unfinished placeholders. There are no invented “not open yet”, draft or coming-soon notices and no inactive enrollment workaround. Resolve missing inputs/configuration as delivery requirements; verify authentication and consent acceptance against the intended backend. Genuine runtime failures retain useful retry actions.
 - [ ] Generate/install the study icon using [the icon guide](app-icons.md), run `prepare-app-icons.py --check`, inspect the small exports and installed Home Screen icon, and verify the App Store icon in the release archive before upload.
+- [ ] Tap **Test login** without BankID: a new random database account opens consent, explicit acceptance opens the checklist, and questionnaire answers/uploads retain that account ID. Relaunch preserves its valid session; signing out then choosing Test login creates a different account. Check loading, offline retry and truthful test-account consent copy. See [reviewer login](app-review-login.md).
 - [ ] Authenticate with BankID, return manually, review the displayed consent and explicitly accept it. Confirm that home opens only after acceptance. Also try QR authentication and cancel/retry.
 - [ ] Pending, QR, expired, cancelled and accepted BankID states center their entire content/action group below the navigation bar. Cancel request is the only cancellation action; no Start over appears. QR renewal and consent-review retry work, and retry requires reviewing consent again. Short Done and guardian browser states are centered too.
 - [ ] Enrollment has no self-reported age-group toggle or birth-date question for routing. BankID test identities below, at and above the study's age threshold receive the backend-derived consent/guardian requirements. Any age-specific document is selected using verified identity and matches the text actually accepted.

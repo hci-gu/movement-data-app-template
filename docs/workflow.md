@@ -48,6 +48,33 @@ recorded there.
    [visual acceptance criteria](design-guidelines.md#visual-acceptance), including
    small screens and enlarged text.
 
+## Archive in Xcode after a version bump or clean
+
+Set the version and build number in `pubspec.yaml` (for example `1.1.1+6`).
+From the repository root, regenerate the iOS release configuration before opening
+Xcode. For the HTTPS test backend:
+
+```sh
+flutter pub get
+flutter build ios --release --config-only --no-codesign \
+  --dart-define-from-file=deploy/flutter-test.json
+open ios/Runner.xcworkspace
+```
+
+The configuration step installs CocoaPods dependencies when needed, propagates
+the version/build number and restores the API URL. In Xcode, select the **Runner**
+scheme and **Any iOS Device (arm64)**, then **Product → Archive**. Xcode applies
+the project's signing settings; `--no-codesign` above only affects the preparation
+command. Use the intended environment file for a different backend.
+
+If Xcode reports “The sandbox is not in sync with the Podfile.lock”, compare
+`ios/Podfile.lock` with `ios/Pods/Manifest.lock`. A missing or mismatched manifest
+means the installed pods need regeneration. After `flutter pub get`, run
+`pod install --deployment` from `ios/`, then reopen `Runner.xcworkspace` and
+archive again. Keep `Podfile.lock`; a version bump does not require upgrading pods.
+Running `flutter clean` again removes generated settings and is unnecessary for
+an ordinary version bump. If you do clean, repeat the preparation commands above.
+
 ## Delivery readiness
 
 Treat a study adaptation as an app intended for deployment and testing against
@@ -132,11 +159,20 @@ Record the published version and environment. If publication or authentication/a
 not be performed, state exactly what remains; a prepared file or command is not
 evidence that PocketBase was populated.
 
+## Temporary App Review login
+
+The owner requested a visible **Test login** button for reviewers without BankID.
+It creates a real random database account and session, then uses the ordinary
+consent, questionnaire and upload flow. See [reviewer login](app-review-login.md)
+for steps, account behavior and removal. No simulation mode or identity mapping
+is required for this entry point.
+
 ## Age and consent routing
 
-When the provider supports only real BankID, use the isolated
-[test-persona workflow](test-identities.md). It requires a simulation backend
-build and a fresh database; normal deployments keep verified BankID identities.
+For age testing with real BankID, use optional
+[test identity overrides](test-identities.md) in the ordinary backend. A matching
+mapping replaces the verified personal number for study rules; an unmapped
+identity uses its real number. Guardians may use real numbers without mappings.
 
 Determine participant age on the backend from the personal number in the
 successful KontoAPI authentication result (`personalNumber:givenName:surname`).

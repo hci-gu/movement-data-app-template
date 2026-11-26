@@ -91,7 +91,6 @@ func (s *Service) throttle(e *core.RequestEvent) error {
 }
 
 func (s *Service) RegisterRoutes(r *router.Router[*core.RequestEvent]) {
-	r.BindFunc(s.simulationHeaders)
 	s.registerLinks(r)
 	s.registerQuestionnaireAccess()
 	g := r.Group("/api")
@@ -101,6 +100,8 @@ func (s *Service) RegisterRoutes(r *router.Router[*core.RequestEvent]) {
 		return e.Next()
 	})
 	s.registerGuardianRoutes(r, g)
+	// Temporary App Review entry point; uses the same session and consent routes.
+	g.POST("/test-login", s.testLogin)
 	g.GET("/movement/window", func(e *core.RequestEvent) error {
 		date, err := questionnaires.TreatmentDate(s.App, e.Auth.Id, s.now())
 		if err != nil {
@@ -223,7 +224,7 @@ func (s *Service) RegisterRoutes(r *router.Router[*core.RequestEvent]) {
 		if sig.GetInt("withdrawnAt") != 0 {
 			status = "withdrawn"
 		}
-		return e.JSON(200, map[string]any{"acceptanceId": sig.Id, "acceptedAt": sig.GetInt("acceptedAt"), "status": status, "document": evidence.Document, "simulationRun": s.simulation.ID()})
+		return e.JSON(200, map[string]any{"acceptanceId": sig.Id, "acceptedAt": sig.GetInt("acceptedAt"), "status": status, "document": evidence.Document})
 	}).BindFunc(s.RequireSession)
 }
 func (s *Service) withAttempt(next func(*core.RequestEvent, *Attempt) error) func(*core.RequestEvent) error {
@@ -266,7 +267,7 @@ func (s *Service) attemptResponse(e *core.RequestEvent, a *Attempt) error {
 		if err != nil {
 			return err
 		}
-		if user.TokenKey() != a.TokenKey || !s.validSimulationAuthentication(s.App, a.AuthenticationID, "participant", user.GetString("personalNumber"), user.Id) {
+		if user.TokenKey() != a.TokenKey || !s.validAuthentication(s.App, a.AuthenticationID, "participant", user.GetString("personalNumber"), user.Id) {
 			return restartRequired()
 		}
 		if a.Grant == nil {

@@ -6,12 +6,12 @@ import (
 )
 
 func (s *Service) userDTO(user *core.Record) map[string]any {
-	return map[string]any{"id": user.Id, "collectionId": user.Collection().Id, "collectionName": "users", "personalNumber": user.GetString("personalNumber"), "gender": Gender(user.GetString("personalNumber")), "consentRequired": !s.activeConsent(s.App, user), "guardianRequired": !s.guardianEligible(s.App, user), "simulationRun": s.simulation.ID()}
+	return map[string]any{"id": user.Id, "collectionId": user.Collection().Id, "collectionName": "users", "personalNumber": user.GetString("personalNumber"), "testLogin": user.GetBool("testLogin"), "gender": Gender(user.GetString("personalNumber")), "consentRequired": !s.activeConsent(s.App, user), "guardianRequired": !s.guardianEligible(s.App, user)}
 }
 func (s *Service) validateSession(e *core.RequestEvent) error {
 	token := bearer(e)
 	user, err := s.App.FindAuthRecordByToken(token, core.TokenTypeAuth)
-	if err != nil || user.Collection().Name != "users" || !s.validSimulationUser(user) {
+	if err != nil || user.Collection().Name != "users" {
 		return problem(401, "sessionExpired", "Sign in again with BankID.")
 	}
 	// The token was verified above; inspect the application scope claims.
@@ -24,7 +24,7 @@ func (s *Service) validateSession(e *core.RequestEvent) error {
 	if err != nil || event.GetString("user") != user.Id || event.GetString("purpose") != "participant" || event.GetString("outcome") != "accepted" {
 		return problem(401, "sessionExpired", "Sign in again with BankID.")
 	}
-	if !s.validSimulationAuthentication(s.App, authentication, "participant", user.GetString("personalNumber"), user.Id) {
+	if !s.validAuthentication(s.App, authentication, "participant", user.GetString("personalNumber"), user.Id) {
 		return problem(401, "sessionExpired", "Authenticate again.")
 	}
 	e.Auth = user

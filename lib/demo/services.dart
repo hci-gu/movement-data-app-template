@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import '../enrollment/consent_review_controller.dart';
+import '../enrollment/test_login_controller.dart';
 import 'package:dio/dio.dart';
 import 'package:health/health.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -51,6 +52,20 @@ class DemoSessionGateway implements SessionGateway {
   Future<Participant> current(String token) async => participant;
   @override
   Future<void> logout(String token) async {}
+}
+
+class DemoTestLoginController extends TestLoginController {
+  DemoTestLoginController(
+    PreviewCase preview, {
+    required super.login,
+    required super.onGrant,
+  }) {
+    if (preview.state == 'test-login-loading') {
+      state = const AsyncLoading();
+    } else if (preview.state == 'test-login-error') {
+      state = AsyncError(StateError('Offline test login'), StackTrace.empty);
+    }
+  }
 }
 
 class DemoForms implements QuestionnaireGateway {
@@ -271,16 +286,10 @@ class DemoBankIdController extends BankIdController {
               expiresAt: 4102444800,
               status: kind == 'bankid-accepted'
                   ? 'accepted'
-                  : kind == 'bankid-unassigned'
-                  ? 'rejected'
                   : kind == 'bankid-cancelled'
                   ? 'cancelled'
                   : 'pending',
-              hintCode: kind == 'bankid-unassigned'
-                  ? 'testIdentityUnassigned'
-                  : kind == 'bankid-cancelled'
-                  ? 'userCancel'
-                  : 'userSign',
+              hintCode: kind == 'bankid-cancelled' ? 'userCancel' : 'userSign',
               mode: kind == 'bankid-qr' || kind == 'bankid-expired'
                   ? 'qr'
                   : 'sameDevice',
@@ -400,6 +409,7 @@ class DemoRuntime {
       gender: preview.gender,
       guardianRequired: preview.guardian,
       consentRequired: preview.state.startsWith('consent'),
+      testLogin: preview.testLogin,
     );
     final credentials = MemoryCredentials();
     final sessions = DemoSessionGateway(participant);
@@ -434,6 +444,25 @@ class DemoRuntime {
         }),
         sessionStoreProvider.overrideWithValue(credentials),
         sessionGatewayProvider.overrideWithValue(sessions),
+        testLoginProvider.overrideWith(
+          (ref) => DemoTestLoginController(
+            preview,
+            login: (_) async => {
+              ...grant,
+              'record': const Participant(
+                id: 'demo-reviewer',
+                testLogin: true,
+                consentRequired: true,
+              ).toJson(),
+            },
+            onGrant: (value) async {
+              sessions.participant = Participant.fromJson(
+                Map<String, dynamic>.from(value['record'] as Map),
+              );
+              await ref.read(sessionProvider.notifier).accept(value);
+            },
+          ),
+        ),
         bankIdProvider.overrideWith(
           (ref) => DemoBankIdController(
             preview,
@@ -524,6 +553,7 @@ class DemoConsentReview implements ConsentReviewGateway {
       id: p.id,
       gender: p.gender,
       guardianRequired: p.guardianRequired,
+      testLogin: p.testLogin,
     );
   }
 }
