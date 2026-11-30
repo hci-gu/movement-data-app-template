@@ -192,8 +192,11 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
             .submitting) {
       return;
     }
+    final keyboardVisible = View.of(context).viewInsets.bottom > 0;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (MediaQuery.of(context).disableAnimations) {
+    // The keyboard changes the viewport height while it closes. A pixel-based
+    // page animation started before that resize can land on an earlier page.
+    if (keyboardVisible || MediaQuery.of(context).disableAnimations) {
       pages.jumpToPage(target);
     } else {
       await pages.animateToPage(

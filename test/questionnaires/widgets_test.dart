@@ -21,6 +21,8 @@ Future<ProviderContainer> form(
   WidgetTester tester,
   FakeQuestionnaireGateway gateway, {
   double scale = 1,
+  bool disableAnimations = true,
+  bool nestedScaffold = false,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -38,11 +40,15 @@ Future<ProviderContainer> form(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
+            disableAnimations: disableAnimations,
           ),
           child: child!,
         ),
-        home: const QuestionnaireScreen(questionnaireId: 'testfrm00000001'),
+        home: nestedScaffold
+            ? const CupertinoPageScaffold(
+                child: QuestionnaireScreen(questionnaireId: 'testfrm00000001'),
+              )
+            : const QuestionnaireScreen(questionnaireId: 'testfrm00000001'),
       ),
     ),
   );
@@ -91,6 +97,66 @@ void main() {
     expect(find.text('Fråga 2 av 3'), findsOneWidget);
     expect(find.text('Follow-up').hitTestable(), findsWidgets);
     expect(gateway.submissions, 0);
+  });
+
+  testWidgets('keyboard dismissal during advancement preserves the next page', (
+    tester,
+  ) async {
+    final gateway = FakeQuestionnaireGateway()
+      ..definition = small(
+        List.generate(
+          8,
+          (i) => QuestionDefinition(
+            id: 'q$i',
+            text: 'Question $i',
+            type: QuestionType.text,
+          ),
+        ),
+      );
+    await form(tester, gateway, disableAnimations: false, nestedScaffold: true);
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.text('Nästa'));
+      await tester.pumpAndSettle();
+    }
+    final fullHeight = tester.getSize(find.byType(PageView)).height;
+    await tester.tap(find.byType(CupertinoTextField).hitTestable());
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PageView)).height, lessThan(fullHeight));
+    await tester.enterText(
+      find.byType(CupertinoTextField).hitTestable(),
+      'Answer',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    for (final bottom in [250.0, 200.0, 150.0, 100.0, 50.0, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: bottom);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Fråga 8 av 8'), findsOneWidget);
+    expect(find.text('Question 7').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('keyboard next does not move to a previous question', (
+    tester,
+  ) async {
+    final gateway = FakeQuestionnaireGateway()
+      ..definition = small(const [
+        QuestionDefinition(id: 'a', text: 'First', type: QuestionType.text),
+        QuestionDefinition(id: 'b', text: 'Second', type: QuestionType.text),
+        QuestionDefinition(id: 'c', text: 'Third', type: QuestionType.text),
+      ]);
+    await form(tester, gateway, disableAnimations: false);
+    await tester.tap(find.text('Nästa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CupertinoTextField).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(find.text('Fråga 2 av 3'), findsOneWidget);
+    expect(find.text('Second').hitTestable(), findsOneWidget);
   });
 
   testWidgets('short question content is vertically centered in its page', (
