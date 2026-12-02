@@ -29,12 +29,14 @@ class StepsState {
   final DateTime? completedAt;
   final String? error;
   final double progress;
+  final bool limitedAccess;
   const StepsState({
     this.phase = StepsPhase.restoring,
     this.samples = const [],
     this.completedAt,
     this.error,
     this.progress = 0,
+    this.limitedAccess = false,
   });
   bool get completed => completedAt != null;
   bool get busy =>
@@ -51,6 +53,7 @@ class StepsController extends StateNotifier<StepsState> {
   final bool Function() isCurrent;
   final DateTime Function() now;
   CancelToken? _upload;
+  bool _limitedAccessNoticeShown = false;
   StepsController({
     required this.reader,
     required this.gateway,
@@ -93,6 +96,7 @@ class StepsController extends StateNotifier<StepsState> {
             ? StepsPhase.empty
             : StepsPhase.ready,
         samples: List.unmodifiable(result.samples),
+        limitedAccess: result.authorized && result.limitedAccess,
       );
     } catch (_) {
       if (active) {
@@ -104,11 +108,20 @@ class StepsController extends StateNotifier<StepsState> {
     }
   }
 
+  bool takeLimitedAccessNotice() {
+    if (!active || !state.limitedAccess || _limitedAccessNoticeShown) {
+      return false;
+    }
+    _limitedAccessNoticeShown = true;
+    return true;
+  }
+
   Future<void> upload() async {
     if (!active || state.busy || state.samples.isEmpty || state.completed) {
       return;
     }
     final samples = state.samples;
+    final limitedAccess = state.limitedAccess;
     final cancellation = _upload = CancelToken();
     state = StepsState(phase: StepsPhase.uploading, samples: samples);
     try {
@@ -137,6 +150,7 @@ class StepsController extends StateNotifier<StepsState> {
         state = StepsState(
           phase: StepsPhase.error,
           samples: samples,
+          limitedAccess: limitedAccess,
           error:
               'Upload could not be confirmed. Your checklist is not complete. Please retry.',
         );

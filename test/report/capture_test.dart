@@ -14,6 +14,7 @@ import 'package:research_steps_template/demo/gallery.dart';
 import 'package:research_steps_template/demo/services.dart';
 import 'package:research_steps_template/enrollment/bankid/models.dart';
 import 'package:research_steps_template/questionnaires/widgets/question_card.dart';
+import 'package:research_steps_template/steps/upload_sheet.dart';
 import 'package:research_steps_template/study/content.dart';
 import 'package:research_steps_template/ui/theme.dart';
 
@@ -162,6 +163,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         // A modal's first frame can start an animation after async state loads.
         await tester.pump(const Duration(milliseconds: 400));
+        if (preview.id == 'done') {
+          await tester.pump(const Duration(milliseconds: 1600));
+        }
         expect(tester.takeException(), isNull);
         expect(
           runtime.blockedRequests,
@@ -184,6 +188,33 @@ void main() {
         }
         if (preview.id.startsWith('picker-')) {
           expect(find.byType(CupertinoDatePicker), findsOneWidget);
+        }
+        if (preview.actions.contains('show-step-upload')) {
+          expect(find.byType(StepUploadSheet), findsOneWidget);
+        }
+        if (preview.id == 'step-details') {
+          expect(find.text('Step details'), findsOneWidget);
+          expect(find.text('Most recent 14 days with data'), findsOneWidget);
+        }
+        if (preview.id == 'steps-limited') {
+          expect(find.text('Share available data'), findsOneWidget);
+          expect(find.text('Review Apple Health access'), findsOneWidget);
+        }
+        if (preview.id == 'steps-review-access') {
+          expect(find.text('Check again'), findsOneWidget);
+        }
+        if (preview.id == 'steps-complete') {
+          expect(find.text('Shared step data for 16 days.'), findsOneWidget);
+          expect(find.text('2025-10-14 to 2026-10-13'), findsOneWidget);
+        }
+        if (preview.state == 'question-unanswered') {
+          expect(find.text('Det finns obesvarade frågor.'), findsOneWidget);
+        }
+        if (preview.state == 'done') {
+          expect(
+            find.byKey(const ValueKey('completion-confetti')),
+            preview.id == 'done-confetti' ? findsOneWidget : findsNothing,
+          );
         }
         if (preview.id == 'withdraw' || preview.state == 'question-discard') {
           expect(find.byType(CupertinoAlertDialog), findsOneWidget);
@@ -264,7 +295,13 @@ void main() {
     'simulation-signing',
     'guardian-required',
     'guardians-new',
+    'checklist-complete',
+    'steps-ready',
+    'steps-limited',
+    'steps-review-access',
+    'step-details',
     'done',
+    if (study.sourceKind == 'template') 'question-unanswered-demo-text',
   ]) {
     testWidgets('small phone with enlarged text: $id', (tester) async {
       tester.view.physicalSize = const Size(320, 568);
@@ -298,6 +335,9 @@ void main() {
         expect(previewKey.currentState?.error, isNull);
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
+        if (id == 'done') {
+          await tester.pump(const Duration(milliseconds: 1600));
+        }
         expect(tester.takeException(), isNull);
         var section = 0;
         await captureSections(tester, id, () async {

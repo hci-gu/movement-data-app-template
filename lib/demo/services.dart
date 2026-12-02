@@ -18,7 +18,7 @@ import '../session/models.dart';
 import '../session/store.dart';
 import '../steps/controller.dart';
 import '../steps/health_reader.dart';
-import '../steps/upload_card.dart';
+import '../steps/upload_sheet.dart';
 import '../steps/upload_gateway.dart';
 import '../steps/upload_store.dart';
 import 'cases.dart';
@@ -60,12 +60,12 @@ class DemoForms implements QuestionnaireGateway {
         preview.answers,
       );
     }
-    if (preview.state == 'done') {
+    if (['done', 'checklist-complete'].contains(preview.state)) {
       for (final form in study.forms) {
         saved[form.summary.id] = QuestionnaireResponse(
           'demo-response-${form.summary.id}',
           form.summary.id,
-          const {},
+          completeSampleAnswers(form, preview.gender),
         );
       }
     }
@@ -295,20 +295,23 @@ class DemoBankIdController extends BankIdController {
       preview.state == 'bankid-accepted' ? Future.value() : super.finish();
 }
 
-List<HealthDataPoint> demoSamples() => List.generate(14, (i) {
-  final day = demoNow.subtract(Duration(days: 14 - i));
-  return HealthDataPoint(
-    NumericHealthValue((3200 + (i * 1379) % 7000).toDouble()),
-    HealthDataType.STEPS,
-    HealthDataUnit.COUNT,
-    DateTime(day.year, day.month, day.day),
-    DateTime(day.year, day.month, day.day, 23),
-    PlatformType.IOS,
-    'demo-device',
-    'demo-source',
-    'Demo iPhone',
-  );
-});
+List<HealthDataPoint> demoSamples() =>
+    [365, 90, for (var daysAgo = 14; daysAgo >= 1; daysAgo--) daysAgo].map((
+      daysAgo,
+    ) {
+      final day = demoNow.subtract(Duration(days: daysAgo));
+      return HealthDataPoint(
+        NumericHealthValue((3200 + (daysAgo * 1379) % 7000).toDouble()),
+        HealthDataType.STEPS,
+        HealthDataUnit.COUNT,
+        DateTime(day.year, day.month, day.day),
+        DateTime(day.year, day.month, day.day, 23),
+        PlatformType.IOS,
+        'demo-device',
+        'demo-source',
+        'Demo iPhone',
+      );
+    }).toList();
 
 class DemoHealthReader implements HealthReader {
   @override
@@ -345,12 +348,16 @@ class DemoStepsController extends StepsController {
         now: () => demoNow,
       ) {
     final name = preview.state.replaceFirst('steps-', '');
-    final phase = preview.state == 'done'
-        ? StepsPhase.complete
-        : StepsPhase.values.where((p) => p.name == name).firstOrNull ??
-              StepsPhase.idle;
+    final phase = switch (name) {
+      'done' || 'checklist-complete' => StepsPhase.complete,
+      'limited' => StepsPhase.ready,
+      _ =>
+        StepsPhase.values.where((p) => p.name == name).firstOrNull ??
+            StepsPhase.idle,
+    };
     state = StepsState(
       phase: phase,
+      limitedAccess: name == 'limited',
       progress: phase == StepsPhase.uploading ? .5 : 0,
       samples:
           [
@@ -360,6 +367,14 @@ class DemoStepsController extends StepsController {
             StepsPhase.complete,
           ].contains(phase)
           ? demoSamples()
+                .where(
+                  (sample) =>
+                      name != 'limited' ||
+                      !sample.dateFrom.isBefore(
+                        demoNow.subtract(const Duration(days: 30)),
+                      ),
+                )
+                .toList()
           : const [],
       completedAt: phase == StepsPhase.complete ? demoNow : null,
       error: phase == StepsPhase.error

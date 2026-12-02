@@ -55,7 +55,7 @@ void main() {
       expect(await c.submit(), false);
       expect(c.state.answers[qid(7)], '-');
       expect(gateway.submissions, 0);
-      c.setAnswer(qid(7), 0);
+      answerFixture(c);
       gateway.failure = Exception('offline');
       expect(await c.submit(), false);
       expect(c.state.answers[qid(7)], 0);
@@ -79,6 +79,7 @@ void main() {
       c.setAnswer(qid(3), '2024-01-01');
       c.setAnswer(qid(2), 'branch_c');
       expect(c.state.answers.containsKey(qid(3)), false);
+      answerFixture(c, branch: 'c');
       gateway.failure = AnswerValidationError({qid(7): 'Server validation'});
       await c.submit();
       expect(c.state.errors[qid(7)], 'Server validation');
@@ -91,7 +92,7 @@ void main() {
       final gateway = FakeQuestionnaireGateway()..pendingSubmit = gate.future;
       final c = controller(gateway);
       await c.load();
-      c.setAnswer(qid(7), 0);
+      answerFixture(c);
       final submission = c.submit();
       expect(await c.submit(), false);
       expect(gateway.submissions, 1);
@@ -103,6 +104,7 @@ void main() {
         onSubmitted: () => completed = true,
       );
       await d.load();
+      answerFixture(d);
       final oldRequest = d.submit();
       d.dispose();
       c.dispose();
@@ -124,17 +126,25 @@ void main() {
     await load;
   });
   test(
-    'existing response opens read-only; explicit empty submission is valid',
+    'legacy response opens read-only; empty submission requires no visible questions',
     () async {
       final gateway = FakeQuestionnaireGateway();
       final c = controller(gateway);
       await c.load();
+      expect(await c.submit(), false);
+      expect(gateway.submissions, 0);
+      expect(c.state.errors[qid(7)], 'Svara på frågan.');
+      final definition = gateway.definition;
+      gateway.definition = QuestionnaireDefinition(definition.summary, []);
+      await c.load();
       expect(await c.submit(), true);
       c.dispose();
+      gateway.definition = definition;
       final d = controller(gateway);
       addTearDown(d.dispose);
       await d.load();
       expect(d.state.response, isNotNull);
+      expect(d.state.answers, isEmpty);
       expect(await d.submit(), false);
     },
   );

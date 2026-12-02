@@ -12,6 +12,20 @@ part of health;
 ///  * cleaning up dublicate data points via the [removeDuplicates] method.
 class HealthFactory {
   static const MethodChannel _channel = MethodChannel('flutter_health');
+
+  /// Whether HealthKit confirmed a time-limited Steps grant.
+  Future<bool> hasLimitedStepHistory() async {
+    if (!Platform.isIOS) return false;
+    try {
+      return await _channel.invokeMethod<bool>('hasLimitedStepHistory') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   String? _deviceId;
   final _deviceInfo = DeviceInfoPlugin();
   late bool _useHealthConnectIfAvailable;

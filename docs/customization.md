@@ -59,8 +59,9 @@ thresholds or selecting age-specific consent documents.
 Questionnaire parsing belongs to gateway/models. Cross-question relationship
 validation belongs to controller loading. Visibility recursively follows parent
 visibility; branch changes remove hidden answers. The screen preserves page
-position by question ID. Supplied answers are validated on explicit submission;
-skips remain unanswered. Saved responses are read-only. The backend independently
+position by question ID. Progress counts valid answers out of currently visible
+questions. Submission requires a valid answer to every visible question.
+Saved responses are read-only. The backend independently
 checks definitions, answers, visibility and identity-derived audience. Registered
 gender is derived in `api/internal/study/identity.go` and passed into rules.
 Do not add `required`, `visibleWhen`, expressions or a condition registry to settings.
@@ -73,6 +74,8 @@ centered vertically, while long content remains scrollable. Keep these behaviors
 in the questionnaire screen and widgets, outside definition settings.
 
 Step daily totals still sum rounded values by each sample's local start day.
+The sharing sheet shows the number of dates with samples and the first and last
+of those dates, including after upload succeeds while the samples are in memory.
 Uploads preserve native `HealthDataPoint.toJson()` samples in gzip JSON
 `{userId, chunkIndex, data}`, ordered using the existing roughly-ten-chunk partition.
 Retry starts at chunk zero. Changing aggregation/deduplication is separate work.
@@ -84,7 +87,8 @@ Finish requires verified access, successful questionnaire discovery, saved form
 responses and successful step upload. Loading, discovery errors and unsupported
 recurring forms keep Finish disabled. There is no overall completion flag.
 Restored sessions land on home, including completed participants. Done is entered
-explicitly and protected against direct navigation.
+explicitly and protected against direct navigation. Finish plays a brief
+celebration on Done when system animations are enabled.
 
 ## Local storage compatibility
 

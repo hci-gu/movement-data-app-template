@@ -26,6 +26,7 @@ class IntegerQuestionField extends StatelessWidget {
         onChanged: onChanged,
         readOnly: readOnly,
         integer: true,
+        unsignedInteger: (question.numberSettings.min ?? -1) >= 0,
       ),
       if (question.numberSettings.unit.isNotEmpty)
         Padding(

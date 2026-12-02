@@ -111,6 +111,7 @@ class QuestionnaireController extends StateNotifier<QuestionnaireState> {
       answers,
       participant,
       now: now(),
+      requireAll: true,
     );
     state = QuestionnaireState(
       definition: definition,

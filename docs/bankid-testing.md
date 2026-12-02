@@ -80,6 +80,12 @@ For local testing through ngrok, set `BANKID_PUBLIC_URL` to the current ngrok HT
 | Upload | `POST /data` with `userId`, `chunkIndex`, and `data` |
 | Researcher export | `GET /data/{userId}` with `X-API-Key` |
 
+To measure step-data coverage, count distinct calendar dates from `date_from`
+in the exported `STEPS` samples. Use the date as recorded in the timestamp to
+match the app's local start-day grouping. The first and last dates indicate the
+span. Dates without samples are excluded from the count. The export can include
+a partial upload if an upload was interrupted.
+
 Back up the database, raw upload directory, and keyring before upgrading an older installation. The startup migration converts encrypted evidence and linked users, moves upload directories to user IDs, then removes the old namespace and invitation fields. It stops if required keys or evidence are missing. Unused invitation users are removed. Existing sessions are invalidated; users sign in with BankID again.
 
 Run `go test ./...` in `api/`, plus `flutter analyze` and `flutter test test/bankid` from the repository root. Verify BankID handoff and HealthKit permissions on a physical iPhone before recruiting participants.

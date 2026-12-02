@@ -217,6 +217,7 @@ func TestQuestionnaireRejectsInvalidAndUnauthorizedWrites(t *testing.T) {
 		{"testqst00000002": "bad-option"}, {"testqst00000007": "2"},
 		{"testqst00000007": 1.5}, {"testqst00000007": -1}, {"testqst00000007": []any{1}},
 		{"testqst00000002": "branch_c", "testqst00000011": 8},
+		{"testqst00000002": "branch_c", "testqst00000012": 25},
 		{"testqst00000002": "branch_a", "testqst00000003": "2026-02-30"},
 	}
 	for _, answers := range cases {
@@ -245,8 +246,11 @@ func TestQuestionnaireRejectsInvalidAndUnauthorizedWrites(t *testing.T) {
 		t.Fatal("gender absent from participant")
 	}
 	w = questionnaireRequest(h, "POST", "/api/collections/answers/records", token, map[string]any{"user": u.Id, "questionnaire": "testfrm00000001", "answers": map[string]any{}})
-	if w.Code != 200 {
+	if w.Code != 400 || !bytes.Contains(w.Body.Bytes(), []byte("testqst00000007")) {
 		t.Fatal(w.Code, w.Body.String())
+	}
+	if rows, err := app.FindAllRecords("answers"); err != nil || len(rows) != 0 {
+		t.Fatalf("incomplete response was persisted: %v, %v", rows, err)
 	}
 	form, _ := app.FindRecordById("questionnaires", "testfrm00000001")
 	form.Set("enabled", false)
@@ -254,6 +258,49 @@ func TestQuestionnaireRejectsInvalidAndUnauthorizedWrites(t *testing.T) {
 	w = questionnaireRequest(h, "POST", "/api/collections/answers/records", token, map[string]any{"user": u.Id, "questionnaire": form.Id, "answers": map[string]any{}})
 	if w.Code != 400 {
 		t.Fatal("disabled form accepted")
+	}
+}
+
+func TestQuestionnaireLegacyRetryAndNoVisibleQuestions(t *testing.T) {
+	app, _, h := questionnaireApp(t)
+	user, token := questionnaireUser(t, app, "199001010030", true)
+	form, err := app.FindRecordById("questionnaires", "testfrm00000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/collections/answers/records"
+	body := map[string]any{"user": user.Id, "questionnaire": form.Id, "answers": map[string]any{}}
+	collection, err := app.FindCollectionByNameOrId("answers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := core.NewRecord(collection)
+	legacy.Set("user", user.Id)
+	legacy.Set("questionnaire", form.Id)
+	legacy.Set("submissionKey", user.Id+":"+form.Id+":once")
+	legacy.Set("answers", map[string]any{})
+	legacy.Set("started", time.Now())
+	if err := app.Save(legacy); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []*httptest.ResponseRecorder{
+		questionnaireRequest(h, "GET", path+"/"+legacy.Id, token, nil),
+		questionnaireRequest(h, "POST", path, token, body),
+	} {
+		if w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(legacy.Id)) {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+
+	form.Set("questions", []string{"testqst00000001"})
+	if err := app.Save(form); err != nil {
+		t.Fatal(err)
+	}
+	user, token = questionnaireUser(t, app, "199001010130", true)
+	body["user"] = user.Id
+	w := questionnaireRequest(h, "POST", path, token, body)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
 	}
 }
 func TestQuestionnaireDefinitionValidation(t *testing.T) {

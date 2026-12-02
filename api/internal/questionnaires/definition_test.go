@@ -17,7 +17,7 @@ func TestAudienceChainAndConfiguration(t *testing.T) {
 			}
 		}
 	}
-	if len(d.Validate(map[string]any{"c": "x"}, "female", time.Now())) != 1 {
+	if len(d.Validate(map[string]any{"c": "x"}, "female", time.Now(), false)) != 1 {
 		t.Fatal("hidden parent chain accepted")
 	}
 	d.Questions[0].Dependency = "missing"
@@ -28,6 +28,24 @@ func TestAudienceChainAndConfiguration(t *testing.T) {
 	d.Questions[0].Dependency = "c"
 	if d.Check() == nil {
 		t.Fatal("cycle accepted")
+	}
+}
+
+func TestRequiredAnswers(t *testing.T) {
+	d := Definition{Questions: []Question{
+		{ID: "text", Type: "text"},
+		{ID: "count", Type: "integer"},
+		{ID: "other-audience", Type: "date", Audience: "female"},
+		{ID: "follow-up", Type: "text", Dependency: "count", DependencyValue: float64(1)},
+	}}
+	for _, blank := range []any{nil, "", " \t\u00a0\ufeff"} {
+		fields := d.Validate(map[string]any{"text": blank, "count": float64(0)}, "male", time.Now(), true)
+		if len(fields) != 1 || fields["text"] == "" {
+			t.Fatalf("expected only the text question to be missing, got %v", fields)
+		}
+	}
+	if fields := d.Validate(map[string]any{"text": "answer", "count": float64(1)}, "male", time.Now(), true); len(fields) != 1 || fields["follow-up"] == "" {
+		t.Fatalf("visible follow-up must be answered, got %v", fields)
 	}
 }
 func TestDateValidationAndJSONTypes(t *testing.T) {

@@ -10,7 +10,7 @@ Create a `questionnaires` record and link its questions through the `questions` 
 
 Create a `questions` record for each question, preserving the source wording and language. Choose the appropriate answer `type` and populate `introduction` and `placeholder` where the source provides instructions or an answer hint. Confirm whether repeated questions represent the same question or separate measurements before combining them.
 
-If the source specifies conditional questions or required answers, clarify the intended behavior. The current app supports the explicit branching and audience fields below and allows every question to be skipped. Required-answer behavior would need corresponding client and server changes. Do not encode that logic in `questions.settings`.
+Use the explicit branching and audience fields below for conditional questions. Every visible question requires a valid answer before submission. Requirements apply automatically and need no setting on individual questions.
 
 ## Option sets
 
@@ -31,6 +31,9 @@ Single choice answers use one code. Preserve the source's option wording and ord
 
 Numeric bounds are inclusive and must come from the source document or questionnaire owner. Do not wrap them in an `interval` object or add unsupported `step` settings. Zero is a valid answer and is distinct from unanswered.
 
+- Use `singleChoice` for days or nights per week. Link an option set with exactly eight entries, in order, with labels and string values `"0"` through `"7"`.
+- Use `integer` with settings `{"min": 0, "max": 24}` for whole hours per day. Nonnegative integer fields use an unsigned number pad and accept digits only.
+
 Date precision defaults to `day`; `allowFuture` defaults to `true`. Do not invent a day for a month-only answer or store a symbolic date bound such as `max: "today"`. Opening or cancelling a date picker does not create an answer.
 
 Unsupported settings, types, recurrence modes, and use of `valueFromQuestion` produce configuration errors. Slider, multiple choice, date interval, recurring schedules, response editing, and persistent drafts require additional implementation.
@@ -49,7 +52,7 @@ The implementation lives in `lib/questionnaires/` and `api/internal/questionnair
 
 Questionnaires are reachable independently of health-data availability or upload completion. Session, consent, and guardian requirements still apply and are enforced by the backend.
 
-All visible questions may be skipped. Explicit submission marks completion; it does not imply every question has an answer. Supplied answers must pass type, numeric, date, and option validation. Hidden and unknown question keys are rejected. Empty answers are omitted, and an explicitly submitted empty answer object is valid.
+Participants can navigate freely. Submission requires valid answers to all visible questions, and blank or whitespace-only answers count as missing. Hidden and unknown question keys are rejected. An empty answer object is valid for a participant with no visible questions. Responses saved before required-answer validation remain available for review.
 
 Drafts remain in memory, prompt before being discarded, and are cleared on logout or participant changes. Completed responses are read-only for participants.
 
