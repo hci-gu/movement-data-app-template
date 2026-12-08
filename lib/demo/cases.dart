@@ -4,7 +4,7 @@ import 'data.dart';
 class PreviewCase {
   final String id, title, group, path, state, gender;
   final String? formId, questionId;
-  final bool signedIn, guardian, saved, testLogin;
+  final bool signedIn, guardian, saved;
   final Map<String, Object?> answers;
   final List<String> actions;
   const PreviewCase(
@@ -19,7 +19,6 @@ class PreviewCase {
     this.signedIn = true,
     this.guardian = false,
     this.saved = false,
-    this.testLogin = false,
     this.answers = const {},
     this.actions = const [],
   });
@@ -32,7 +31,6 @@ class PreviewCase {
     'formId': formId,
     'questionId': questionId,
     'saved': saved,
-    'testLogin': testLogin,
   };
 }
 
@@ -72,7 +70,6 @@ List<PreviewCase> previewCases(DemoStudy study) {
     for (final state in [
       'authentication',
       'consent',
-      'consent-test-login',
       'consent-loading',
       'consent-error',
       'bankid-pending',
@@ -86,7 +83,6 @@ List<PreviewCase> previewCases(DemoStudy study) {
         {
           'authentication': 'Identify with BankID',
           'consent': 'Review consent',
-          'consent-test-login': 'Consent after Test login',
           'consent-loading': 'Loading consent',
           'consent-error': 'Consent unavailable',
           'bankid-pending': 'Continue in BankID',
@@ -99,18 +95,6 @@ List<PreviewCase> previewCases(DemoStudy study) {
         state.startsWith('consent') ? '/consent' : '/introduction/login',
         state: state,
         signedIn: state.startsWith('consent'),
-        testLogin: state == 'consent-test-login',
-      ),
-    for (final state in ['test-login-loading', 'test-login-error'])
-      PreviewCase(
-        state,
-        state == 'test-login-loading'
-            ? 'Creating a test account'
-            : 'Test login unavailable',
-        'Joining the study',
-        '/introduction',
-        state: state,
-        signedIn: false,
       ),
     const PreviewCase('home', 'Checklist', 'Checklist', '/home'),
     for (final state in ['forms-loading', 'forms-error', 'forms-empty'])

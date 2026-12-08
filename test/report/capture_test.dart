@@ -283,9 +283,6 @@ void main() {
   for (final id in [
     'introduction',
     'consent',
-    'consent-test-login',
-    'test-login-loading',
-    'test-login-error',
     'bankid-pending',
     'bankid-qr',
     'bankid-expired',

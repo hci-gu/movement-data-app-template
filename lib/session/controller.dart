@@ -37,7 +37,7 @@ class SessionController extends StateNotifier<Session?> {
       final saved = await store.read();
       if (!_current(generation) || saved == null) return;
       final session = Session.fromJson(saved);
-      if (!session.expiresAt.isAfter(now())) {
+      if (session.participant.testLogin || !session.expiresAt.isAfter(now())) {
         await invalidate();
         return;
       }
@@ -56,6 +56,9 @@ class SessionController extends StateNotifier<Session?> {
 
   Future<void> accept(Map<String, dynamic> grant) async {
     final session = Session.fromJson(grant);
+    if (session.participant.testLogin) {
+      throw StateError('The server did not grant a BankID session.');
+    }
     if (!session.expiresAt.isAfter(now())) {
       throw StateError('The server did not grant an active session.');
     }
@@ -81,7 +84,8 @@ class SessionController extends StateNotifier<Session?> {
     try {
       final participant = await gateway.current(current.token);
       if (!_current(generation)) return;
-      if (participant.id != current.participant.id ||
+      if (participant.testLogin ||
+          participant.id != current.participant.id ||
           !current.expiresAt.isAfter(now())) {
         await invalidate();
         return;

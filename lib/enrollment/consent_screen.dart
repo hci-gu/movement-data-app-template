@@ -11,9 +11,6 @@ class ConsentScreen extends ConsumerWidget {
     final state = ref.watch(consentReviewProvider);
     final controller = ref.read(consentReviewProvider.notifier);
     final document = state.document;
-    final testLogin = ref.watch(
-      sessionProvider.select((s) => s?.participant.testLogin == true),
-    );
     return AppScaffold(
       title: 'Samtycke till studien',
       leading: CupertinoButton(
@@ -41,10 +38,8 @@ class ConsentScreen extends ConsumerWidget {
               ),
           ],
           if (document != null) ...[
-            Text(
-              testLogin
-                  ? 'Du använder ett testkonto utan BankID. Läs och bekräfta samtycket för att fortsätta granskningen av appen.'
-                  : 'Din identitet har bekräftats med BankID. Läs informationen nedan innan du bestämmer om du vill delta.',
+            const Text(
+              'Din identitet har bekräftats med BankID. Läs informationen nedan innan du bestämmer om du vill delta.',
               style: AppTheme.body,
             ),
             const SizedBox(height: 24),

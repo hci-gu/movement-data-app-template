@@ -4,7 +4,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../ui/theme.dart';
 import 'bankid/controller.dart';
 import 'bankid/models.dart';
-import 'test_login_button.dart';
 
 class LoginScreen extends HookConsumerWidget {
   const LoginScreen({super.key});
@@ -70,8 +69,6 @@ class LoginScreen extends HookConsumerWidget {
               onPressed: state.busy ? null : () => controller.start('qr'),
               child: const Text('Använd BankID på en annan enhet'),
             ),
-            const SizedBox(height: 12),
-            TestLoginButton(enabled: !state.busy),
           ] else ...[
             AppCard(
               backgroundColor: order.accepted

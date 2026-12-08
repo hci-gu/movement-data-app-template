@@ -120,7 +120,7 @@ class AttemptExpired implements Exception {
 String bankIdError(Object error) {
   if (error is BankIdStartRejected) return error.message;
   if (error is AttemptExpired) {
-    return 'Signeringen har gått ut eller servern har startats om. Starta en ny förfrågan.';
+    return 'Identifieringen har gått ut eller servern har startats om. Starta en ny förfrågan.';
   }
   if (error is BankIdUnavailable) {
     return 'BankID är inte tillgängligt just nu. Försök igen senare.';
@@ -132,7 +132,7 @@ String bankIdError(Object error) {
         error.response!.statusCode! < 500) {
       return data['message'] as String;
     }
-    return 'Tjänsten kunde inte nås. Kontrollera anslutningen och signeringens status innan du börjar om.';
+    return 'Tjänsten kunde inte nås. Kontrollera anslutningen och statusen i BankID innan du börjar om.';
   }
   return 'Förfrågan kunde inte slutföras. Försök igen.';
 }

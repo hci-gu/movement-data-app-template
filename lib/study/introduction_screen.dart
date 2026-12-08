@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import '../ui/theme.dart';
-import '../enrollment/test_login_button.dart';
 import '../ui/sheet.dart';
 import 'content.dart';
 import 'information_sheet.dart';
@@ -52,8 +51,6 @@ class IntroductionScreen extends StatelessWidget {
           onPressed: () => context.goNamed('login'),
           child: const Text('Fortsätt med BankID'),
         ),
-        const SizedBox(height: 12),
-        const TestLoginButton(),
         const SizedBox(height: 12),
         CupertinoButton(
           key: const ValueKey('show-information'),
