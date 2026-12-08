@@ -36,7 +36,8 @@ in-memory data. The toolbar is excluded from report captures.
 The checked-in demo snapshot lets a fresh clone launch immediately. With no
 study questionnaire or consent seeded, the exporter uses explicitly labelled
 synthetic examples. They are loaded into a disposable database only, never on
-normal backend startup. A small additional text-input example is demo-only.
+normal backend startup. Additional text, weekly count and daily hours examples
+are demo-only.
 
 ## Finish a study adaptation
 

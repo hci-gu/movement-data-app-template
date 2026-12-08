@@ -33,7 +33,13 @@ func (s *Service) registerAnswerWrites(guard func(*core.RequestEvent) error) {
 			if err := e.Record.UnmarshalJSONField("answers", &answers); err != nil || answers == nil {
 				return problem(400, "invalidAnswers", "Svaren måste vara ett JSON-objekt.")
 			}
-			messages := d.Validate(answers, Gender(e.Auth.GetString("personalNumber")), s.now())
+			key := e.Auth.Id + ":" + formID + ":once"
+			existing, err = tx.FindFirstRecordByData("answers", "submissionKey", key)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			// A retry may refer to a response saved before every answer was required.
+			messages := d.Validate(answers, Gender(e.Auth.GetString("personalNumber")), s.now(), existing == nil)
 			if len(messages) > 0 {
 				fields := validation.Errors{}
 				for id, message := range messages {
@@ -41,19 +47,8 @@ func (s *Service) registerAnswerWrites(guard func(*core.RequestEvent) error) {
 				}
 				return apis.NewBadRequestError("Kontrollera dina svar.", validation.Errors{"answers": fields})
 			}
-			for id, v := range answers {
-				if v == nil || v == "" {
-					delete(answers, id)
-				}
-			}
-			e.Record.Set("answers", answers)
-			key := e.Auth.Id + ":" + formID + ":once"
-			existing, err = tx.FindFirstRecordByData("answers", "submissionKey", key)
-			if err == nil {
+			if existing != nil {
 				return nil
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
-				return err
 			}
 			e.Record.Set("submissionKey", key)
 			if e.Record.GetDateTime("started").IsZero() {

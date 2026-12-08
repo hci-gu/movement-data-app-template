@@ -8,7 +8,8 @@ String get healthSourceName =>
 class HealthRead {
   final bool authorized;
   final List<HealthDataPoint> samples;
-  const HealthRead(this.authorized, this.samples);
+  final bool limitedAccess;
+  const HealthRead(this.authorized, this.samples, {this.limitedAccess = false});
 }
 
 abstract class HealthReader {
@@ -27,6 +28,7 @@ class NativeHealthReader implements HealthReader {
       permissions: [HealthDataAccess.READ],
     );
     if (!authorized) return const HealthRead(false, []);
+    final limitedAccess = await health.hasLimitedStepHistory();
     final now = DateTime.now();
     final samples = await health.getHealthDataFromTypes(
       DateTime(now.year - 5, 1, 1),
@@ -35,6 +37,6 @@ class NativeHealthReader implements HealthReader {
     );
     final steps = samples.where((p) => p.type == HealthDataType.STEPS).toList()
       ..sort((a, b) => a.dateFrom.compareTo(b.dateFrom));
-    return HealthRead(true, steps);
+    return HealthRead(true, steps, limitedAccess: limitedAccess);
   }
 }

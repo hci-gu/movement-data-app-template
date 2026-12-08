@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:research_steps_template/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:research_steps_template/app/done_screen.dart';
 import 'package:research_steps_template/app/home_state.dart';
 import 'package:research_steps_template/app/router.dart';
 import 'package:research_steps_template/enrollment/bankid/controller.dart';
@@ -147,6 +148,36 @@ Future<void> tap(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label));
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
+}
+
+const _questionnaireCard = ValueKey('open-questionnaire-testfrm00000001');
+const _movementCard = ValueKey('show-step-upload');
+
+Future<void> tapCardEdge(WidgetTester tester, Key key) async {
+  final card = find.byKey(key);
+  await tester.ensureVisible(card);
+  final bounds = tester.getRect(card);
+  await tester.tapAt(Offset(bounds.right - 8, bounds.center.dy));
+  await tester.pumpAndSettle();
+}
+
+void expectCardComplete(WidgetTester tester, Key key, bool completed) {
+  final card = find.byKey(key);
+  final background = tester.widget<AppCard>(
+    find.descendant(of: card, matching: find.byType(AppCard)),
+  );
+  expect(
+    background.backgroundColor,
+    completed ? AppTheme.completedBackground : CupertinoColors.white,
+  );
+  final check = find.descendant(
+    of: card,
+    matching: find.byIcon(CupertinoIcons.check_mark_circled_solid),
+  );
+  expect(check, completed ? findsOneWidget : findsNothing);
+  if (completed) {
+    expect(tester.widget<Icon>(check).color, AppTheme.completedCheck);
+  }
 }
 
 void main() {
@@ -310,20 +341,39 @@ void main() {
         expect(find.text('Your checklist'), findsOneWidget);
         await h.preview(tester, 'home');
         expect(h.reader.reads, 0);
+        expect(find.text('1.'), findsOneWidget);
+        expect(find.text('2.'), findsOneWidget);
+        expectCardComplete(tester, _questionnaireCard, false);
+        expectCardComplete(tester, _movementCard, false);
         Future<void> upload() async {
+          await tapCardEdge(tester, _movementCard);
+          expect(h.reader.reads, 0);
           await tap(tester, 'Read step history');
+          expect(
+            find.text('Ready to share step data for 1 day.'),
+            findsOneWidget,
+          );
+          await tap(tester, 'View step details');
+          expect(find.text('Step details'), findsOneWidget);
+          await tap(tester, 'Back');
           await tap(tester, 'Upload step data');
+          expect(find.text('Shared step data for 1 day.'), findsOneWidget);
+          expect(find.text('2026-01-01'), findsOneWidget);
+          await tap(tester, 'Close');
+          expectCardComplete(tester, _movementCard, true);
         }
 
         Future<void> questionnaire() async {
-          await tap(tester, 'Open questionnaire');
+          await tapCardEdge(tester, _questionnaireCard);
           await h.preview(tester, 'questionnaire');
           await tester.enterText(
             find.byType(CupertinoTextField),
             'Saved answer',
           );
+          await tester.pump();
           await tap(tester, 'Skicka in svar');
           expect(find.text('Your checklist'), findsOneWidget);
+          expectCardComplete(tester, _questionnaireCard, true);
         }
 
         if (stepsFirst) {
@@ -338,11 +388,18 @@ void main() {
           await upload();
         }
         expect(h.container.read(homeStateProvider).canFinish, true);
-        await tap(tester, 'Finish');
+        expect(find.byKey(const ValueKey('completion-confetti')), findsNothing);
+        await tester.tap(find.text('Finish'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
         expect(find.text('All tasks complete'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('completion-confetti')),
+          findsOneWidget,
+        );
         await h.preview(tester, 'done');
         await tap(tester, 'Review checklist');
-        await tap(tester, 'Review saved answers');
+        await tapCardEdge(tester, _questionnaireCard);
         expect(
           tester
               .widget<CupertinoTextField>(find.byType(CupertinoTextField))
@@ -360,6 +417,22 @@ void main() {
       },
     );
   }
+  testWidgets('completion honors reduced motion', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: CupertinoApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: const DoneScreen(),
+        ),
+      ),
+    );
+    expect(find.text('All tasks complete'), findsOneWidget);
+    expect(find.byKey(const ValueKey('completion-confetti')), findsNothing);
+  });
+
   testWidgets(
     'restored guardian participant lands home without protected reads or upload access',
     (tester) async {
@@ -398,6 +471,8 @@ void main() {
       h.marker.value = DateTime(2026);
       await h.mount(tester);
       expect(h.container.read(homeStateProvider).canFinish, true);
+      expect(find.text('1.'), findsOneWidget);
+      expect(find.text('2.'), findsNothing);
       h.forms.fail = true;
       h.container.invalidate(questionnaireListProvider);
       await tester.pumpAndSettle();
@@ -423,25 +498,79 @@ void main() {
       await steps.read();
       await tester.pumpAndSettle();
       expect(h.container.read(homeStateProvider).canFinish, false);
-      await tap(tester, 'Open questionnaire');
+      await tapCardEdge(tester, _questionnaireCard);
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
       await tester.pumpAndSettle();
       h.reader.result = const HealthRead(true, []);
       await steps.read();
       await tester.pumpAndSettle();
       expect(h.container.read(homeStateProvider).canFinish, false);
-      await tap(tester, 'Open questionnaire');
+      await tapCardEdge(tester, _questionnaireCard);
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
       await tester.pumpAndSettle();
       h.reader.result = Reader().result;
       h.uploader.failure = Exception('partial');
-      await steps.read();
-      await steps.upload();
-      await tester.pumpAndSettle();
+      await tapCardEdge(tester, _movementCard);
+      await tap(tester, 'Try again');
+      await tap(tester, 'Upload step data');
+      expect(find.textContaining('Shared step data for'), findsNothing);
+      await tap(tester, 'Close');
+      expectCardComplete(tester, _movementCard, false);
       expect(h.container.read(homeStateProvider).canFinish, false);
-      await tap(tester, 'Open questionnaire');
+      await tapCardEdge(tester, _questionnaireCard);
       expect(find.text('Your answer'), findsOneWidget);
+      await tester.tap(find.byIcon(CupertinoIcons.xmark));
+      await tester.pumpAndSettle();
+      h.uploader.failure = null;
+      await tapCardEdge(tester, _movementCard);
+      await tap(tester, 'Retry upload');
+      await tap(tester, 'Close');
+      expectCardComplete(tester, _movementCard, true);
+      expect(h.uploader.uploads, 2);
       await h.close(tester);
     },
   );
+
+  for (final reviewAccess in [false, true]) {
+    testWidgets(
+      'confirmed limited history shows one notice (review: $reviewAccess)',
+      (tester) async {
+        final h = Harness();
+        h.sessions.value = grant();
+        h.reader.result = HealthRead(
+          true,
+          Reader().result.samples,
+          limitedAccess: true,
+        );
+        await h.mount(tester);
+        await tapCardEdge(tester, _movementCard);
+        await tap(tester, 'Read step history');
+        await tap(tester, 'Upload step data');
+        expect(h.uploader.uploads, 0);
+        expect(find.text('Share available data'), findsOneWidget);
+        expect(find.text('Review Apple Health access'), findsOneWidget);
+        if (reviewAccess) {
+          await tap(tester, 'Review Apple Health access');
+          expect(
+            find.textContaining('All Recorded Data and Future Data'),
+            findsOneWidget,
+          );
+          expect(find.text('Share available data'), findsNothing);
+          await tap(tester, 'Check again');
+          expect(h.reader.reads, 2);
+          expect(h.uploader.uploads, 0);
+          await tap(tester, 'Upload step data');
+        } else {
+          await tap(tester, 'Share available data');
+        }
+        expect(h.uploader.uploads, 1);
+        expect(
+          find.textContaining('Apple Health is sharing a limited period'),
+          findsNothing,
+        );
+        expect(find.text('Shared step data for 1 day.'), findsOneWidget);
+        await h.close(tester);
+      },
+    );
+  }
 }

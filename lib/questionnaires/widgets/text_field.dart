@@ -1,9 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 class QuestionnaireTextField extends StatefulWidget {
   final Object? value;
   final String label, placeholder;
-  final bool readOnly, integer;
+  final bool readOnly, integer, unsignedInteger;
   final ValueChanged<Object?> onChanged;
   const QuestionnaireTextField({
     super.key,
@@ -13,12 +14,19 @@ class QuestionnaireTextField extends StatefulWidget {
     required this.onChanged,
     this.readOnly = false,
     this.integer = false,
+    this.unsignedInteger = false,
   });
   @override
   State<QuestionnaireTextField> createState() => _QuestionnaireTextFieldState();
 }
 
 class _QuestionnaireTextFieldState extends State<QuestionnaireTextField> {
+  static final _digits = RegExp(r'^[0-9]*$');
+  static final _unsignedFormatter = TextInputFormatter.withFunction(
+    (oldValue, newValue) =>
+        _digits.hasMatch(newValue.text) ? newValue : oldValue,
+  );
+
   late final TextEditingController controller = TextEditingController(
     text: widget.value?.toString() ?? '',
   );
@@ -50,9 +58,12 @@ class _QuestionnaireTextFieldState extends State<QuestionnaireTextField> {
       placeholder: widget.readOnly && widget.value == null
           ? 'Ej besvarad'
           : widget.placeholder,
-      keyboardType: widget.integer
+      keyboardType: widget.unsignedInteger
+          ? TextInputType.number
+          : widget.integer
           ? const TextInputType.numberWithOptions(signed: true)
           : TextInputType.multiline,
+      inputFormatters: widget.unsignedInteger ? [_unsignedFormatter] : null,
       minLines: 1,
       maxLines: widget.integer ? 1 : null,
       clearButtonMode: widget.readOnly

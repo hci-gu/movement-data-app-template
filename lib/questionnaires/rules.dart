@@ -1,6 +1,16 @@
 import 'models.dart';
 
-bool isUnanswered(Object? value) => value == null || value == '';
+bool isUnanswered(Object? value) =>
+    value == null || (value is String && value.trim().isEmpty);
+
+String? validateAnswer(
+  QuestionDefinition question,
+  Object? value,
+  DateTime now, {
+  bool required = false,
+}) => required && isUnanswered(value)
+    ? 'Svara på frågan.'
+    : validateValue(question, value, now);
 
 void checkDefinition(QuestionnaireDefinition definition) {
   final byId = {for (final q in definition.questions) q.id: q};
@@ -150,10 +160,12 @@ Map<String, String> validateAnswers(
   Map<String, Object?> answers,
   ParticipantContext participant, {
   DateTime? now,
+  bool requireAll = false,
 }) {
   final errors = <String, String>{};
+  final today = now ?? DateTime.now();
   for (final q in visibleQuestions(definition, answers, participant)) {
-    final error = validateValue(q, answers[q.id], now ?? DateTime.now());
+    final error = validateAnswer(q, answers[q.id], today, required: requireAll);
     if (error != null) errors[q.id] = error;
   }
   return errors;

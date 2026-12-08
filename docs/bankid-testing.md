@@ -4,6 +4,8 @@ Start with [the workflow](workflow.md). The integration authenticates through
 GU KontoAPI, then records explicit consent in the app or guardian browser page.
 It does not sign arbitrary text in BankID. See [architecture](bankid-signing-plan.md).
 
+KontoAPI uses real BankID even on its test host. For isolated participant and guardian age tests, see the [test-persona guide](test-identities.md).
+
 ## Local test setup
 
 Connect this computer to the GU VPN before live testing. ADFS authentication was

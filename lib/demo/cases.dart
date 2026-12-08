@@ -97,6 +97,37 @@ List<PreviewCase> previewCases(DemoStudy study) {
         signedIn: state.startsWith('consent'),
       ),
     const PreviewCase('home', 'Checklist', 'Checklist', '/home'),
+    const PreviewCase(
+      'checklist-complete',
+      'Completed checklist',
+      'Checklist',
+      '/home',
+      state: 'checklist-complete',
+    ),
+    const PreviewCase(
+      'simulation-home',
+      'Test persona checklist',
+      'Testing',
+      '/home',
+      state: 'simulation',
+      guardian: true,
+    ),
+    const PreviewCase(
+      'simulation-consent',
+      'Test consent review',
+      'Testing',
+      '/introduction/login',
+      state: 'consent',
+      signedIn: false,
+    ),
+    const PreviewCase(
+      'simulation-signing',
+      'Test BankID signing',
+      'Testing',
+      '/introduction/login',
+      state: 'bankid-qr',
+      signedIn: false,
+    ),
     for (final state in ['forms-loading', 'forms-error', 'forms-empty'])
       PreviewCase(
         state,
@@ -175,6 +206,7 @@ List<PreviewCase> previewCases(DemoStudy study) {
         'Movement data',
         '/home',
         state: 'steps-$state',
+        actions: const ['show-step-upload'],
       ),
     const PreviewCase(
       'step-details',
@@ -182,7 +214,27 @@ List<PreviewCase> previewCases(DemoStudy study) {
       'Movement data',
       '/home',
       state: 'steps-ready',
-      actions: ['show-step-details'],
+      actions: ['show-step-upload', 'show-step-details'],
+    ),
+    const PreviewCase(
+      'steps-limited',
+      'Limited Apple Health history',
+      'Movement data',
+      '/home',
+      state: 'steps-limited',
+      actions: ['show-step-upload', 'step-upload-action'],
+    ),
+    const PreviewCase(
+      'steps-review-access',
+      'Review Apple Health access',
+      'Movement data',
+      '/home',
+      state: 'steps-limited',
+      actions: [
+        'show-step-upload',
+        'step-upload-action',
+        'review-apple-health-access',
+      ],
     ),
     const PreviewCase(
       'account-menu',
@@ -225,6 +277,13 @@ List<PreviewCase> previewCases(DemoStudy study) {
       '/done',
       state: 'done',
     ),
+    const PreviewCase(
+      'done-confetti',
+      'Completion celebration',
+      'Completion',
+      '/done',
+      state: 'done',
+    ),
   ];
   final pickerTypes = <bool>{};
   for (final form in study.forms) {
@@ -253,8 +312,30 @@ List<PreviewCase> previewCases(DemoStudy study) {
             formId: form.summary.id,
             questionId: q.id,
             gender: context.gender,
-            answers: {...context.answers, if (saved) q.id: sampleAnswer(q)},
+            answers: saved
+                ? completeSampleAnswers(form, context.gender, {
+                    ...context.answers,
+                    q.id: sampleAnswer(q),
+                  })
+                : context.answers,
             saved: saved,
+          ),
+        );
+      }
+      if (q.id == 'demo-hours' && study.sourceKind == 'template') {
+        cases.add(
+          PreviewCase(
+            'question-hours-out-of-range',
+            'Daily hours above range',
+            'Questionnaire states',
+            path,
+            formId: form.summary.id,
+            questionId: q.id,
+            gender: context.gender,
+            answers: {
+              ...completeSampleAnswers(form, context.gender, context.answers),
+              q.id: 25,
+            },
           ),
         );
       }
@@ -276,16 +357,32 @@ List<PreviewCase> previewCases(DemoStudy study) {
       }
     }
     if (form.questions.isNotEmpty) {
-      final q = form.questions.first;
-      final context = questionContext(form, q);
       for (final state in [
         'question-loading',
         'question-error',
         'question-validation',
+        'question-unanswered',
         'question-submit-error',
         'question-submitting',
         'question-discard',
       ]) {
+        final atSubmission = [
+          'question-unanswered',
+          'question-submit-error',
+          'question-submitting',
+        ].contains(state);
+        final q = atSubmission ? form.questions.last : form.questions.first;
+        final context = questionContext(form, q);
+        final answers = switch (state) {
+          'question-unanswered' => completeSampleAnswers(
+            form,
+            context.gender,
+            context.answers,
+          )..remove(q.id),
+          'question-submitting' || 'question-submit-error' =>
+            completeSampleAnswers(form, context.gender, context.answers),
+          _ => {...context.answers, q.id: sampleAnswer(q)},
+        };
         cases.add(
           PreviewCase(
             '$state-${form.summary.id}',
@@ -293,6 +390,8 @@ List<PreviewCase> previewCases(DemoStudy study) {
               'question-loading': 'Loading questionnaire',
               'question-error': 'Questionnaire unavailable',
               'question-validation': 'Answer validation',
+              'question-unanswered':
+                  'Submission blocked by unanswered questions',
               'question-submit-error': 'Submission failed',
               'question-submitting': 'Submitting answers',
               'question-discard': 'Confirm leaving unsaved answers',
@@ -303,7 +402,7 @@ List<PreviewCase> previewCases(DemoStudy study) {
             formId: form.summary.id,
             questionId: q.id,
             gender: context.gender,
-            answers: {...context.answers, q.id: sampleAnswer(q)},
+            answers: answers,
             actions: state == 'question-discard'
                 ? ['questionnaire-close']
                 : const [],

@@ -22,9 +22,15 @@ func WriteGuardianPreviews(dir string, document Document) error {
 	if err := os.WriteFile(filepath.Join(dir, "qr.png"), qr, 0644); err != nil {
 		return err
 	}
-	for _, mode := range []string{"authenticating", "expired", "failed", "checking", "consent", "approved", "error"} {
-		page := guardianPageView{Mode: mode, StyleNonce: "demo", MobileLink: "#demo", DesktopLink: "#demo", QRURL: "qr.png?demo=1", StateURL: mode + ".json", RestartURL: "#demo", DoneURL: "consent.html", Document: &document, ParticipantSuffix: "2384", ConsentID: "demo", CSRF: "demo", ApproveURL: "#demo", Message: "Approval was not recorded. Reopen the invitation and review the current consent."}
+	for _, mode := range []string{"authenticating", "expired", "failed", "checking", "consent", "approved", "error", "simulation-consent", "simulation-authenticating"} {
+		page := guardianPageView{Mode: mode, StyleNonce: "demo", MobileLink: "#demo", DesktopLink: "#demo", QRURL: "qr.png?demo=1", StateURL: mode + ".json", RestartURL: "#demo", DoneURL: "consent.html", Document: &document, ParticipantSuffix: "2384", ConsentID: "demo", CSRF: "demo", ApproveURL: "#demo", Message: "Approval was not saved. Reopen the invitation and review the current consent."}
 		if mode == "expired" || mode == "failed" {
+			page.Mode = "authenticating"
+		}
+		if mode == "simulation-consent" {
+			page.Mode = "consent"
+		}
+		if mode == "simulation-authenticating" {
 			page.Mode = "authenticating"
 		}
 		var body bytes.Buffer
@@ -38,7 +44,7 @@ func WriteGuardianPreviews(dir string, document Document) error {
 		if mode == "failed" || mode == "expired" {
 			status = mode
 		}
-		data, err := json.Marshal(map[string]any{"status": status, "qrAvailable": mode == "authenticating"})
+		data, err := json.Marshal(map[string]any{"status": status, "qrAvailable": page.Mode == "authenticating" && status == "pending"})
 		if err != nil {
 			return err
 		}

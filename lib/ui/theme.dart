@@ -6,6 +6,8 @@ class AppTheme {
   static const Color foam = Color(0xFFEAF6FA);
   static const Color sand = Color(0xFFF6EFE4);
   static const Color accent = Color(0xFFF28C48);
+  static const Color completedBackground = Color(0xFFE7F5EB);
+  static const Color completedCheck = Color(0xFF237447);
   static const Color border = Color(0x1F183247);
   static const Color navigationBackground = CupertinoColors.white;
 

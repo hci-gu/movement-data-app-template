@@ -191,8 +191,11 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
             .submitting) {
       return;
     }
+    final keyboardVisible = View.of(context).viewInsets.bottom > 0;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (MediaQuery.of(context).disableAnimations) {
+    // The keyboard changes the viewport height while it closes. A pixel-based
+    // page animation started before that resize can land on an earlier page.
+    if (keyboardVisible || MediaQuery.of(context).disableAnimations) {
       pages.jumpToPage(target);
     } else {
       await pages.animateToPage(
@@ -234,6 +237,25 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
         : visibleQuestions(definition, state.answers, participant);
     reconcile(visible);
     final readOnly = state.response != null;
+    final today = controller.now();
+    final draftErrors = <String, String>{};
+    var hasUnanswered = false;
+    if (!readOnly) {
+      for (final question in visible) {
+        final value = state.answers[question.id];
+        if (isUnanswered(value)) hasUnanswered = true;
+        final error = validateAnswer(question, value, today, required: true);
+        if (error != null) draftErrors[question.id] = error;
+      }
+    }
+    final showSubmit = !readOnly && index >= visible.length - 1;
+    final submitFeedback = !showSubmit || state.submitting
+        ? null
+        : hasUnanswered
+        ? 'Det finns obesvarade frågor.'
+        : draftErrors.isNotEmpty
+        ? 'Kontrollera de markerade svaren.'
+        : null;
     final content = PopScope(
       canPop: allowPop || (!state.dirty && !state.submitting),
       onPopInvokedWithResult: (didPop, _) {
@@ -290,6 +312,14 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                       ),
                     ),
                   ),
+                  if (!readOnly && visible.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _AnswerProgress(
+                        answered: visible.length - draftErrors.length,
+                        total: visible.length,
+                      ),
+                    ),
                   Expanded(
                     child: visible.isEmpty
                         ? Center(
@@ -325,6 +355,7 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                               },
                               itemBuilder: (context, i) {
                                 final q = visible[i];
+                                final value = state.answers[q.id];
                                 return _QuestionPage(
                                   key: ValueKey(q.id),
                                   active: i == index,
@@ -336,10 +367,17 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                                   description: i == 0
                                       ? definition.summary.description
                                       : '',
+                                  submitFeedback: i == visible.length - 1
+                                      ? submitFeedback
+                                      : null,
                                   readOnly: readOnly,
                                   question: q,
-                                  value: state.answers[q.id],
-                                  error: state.errors[q.id],
+                                  value: value,
+                                  error:
+                                      state.errors[q.id] ??
+                                      (isUnanswered(value)
+                                          ? null
+                                          : draftErrors[q.id]),
                                   onChanged: (value) => answer(q, value),
                                 );
                               },
@@ -365,6 +403,10 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                       children: [
                         Expanded(
                           child: CupertinoButton(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 10,
+                            ),
                             onPressed: !state.submitting && index > 0
                                 ? () => move(index - 1)
                                 : null,
@@ -374,13 +416,19 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                         const SizedBox(width: 8),
                         Expanded(
                           child: CupertinoButton.filled(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 10,
+                            ),
                             onPressed: state.submitting
                                 ? null
                                 : index < visible.length - 1
                                 ? () => move(index + 1)
                                 : readOnly
                                 ? home
-                                : submit,
+                                : draftErrors.isEmpty
+                                ? submit
+                                : null,
                             child: state.submitting
                                 ? const CupertinoActivityIndicator()
                                 : Text(
@@ -403,13 +451,39 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
   }
 }
 
+class _AnswerProgress extends StatelessWidget {
+  final int answered, total;
+  const _AnswerProgress({required this.answered, required this.total});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Besvarade frågor',
+    value: '$answered av $total',
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: SizedBox(
+        height: 6,
+        width: double.infinity,
+        child: ColoredBox(
+          color: AppTheme.border,
+          child: FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: answered / total,
+            child: const ColoredBox(color: AppTheme.ocean),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// The inner scroll owns long content. Overscroll at its boundary deliberately
 /// turns one page. Short content is centered in the available page height.
 class _QuestionPage extends StatefulWidget {
   final QuestionDefinition question;
   final Object? value;
   final String description;
-  final String? error;
+  final String? error, submitFeedback;
   final bool active, readOnly, revealError;
   final ValueChanged<Object?> onChanged;
   final ValueChanged<int> onBoundary;
@@ -419,6 +493,7 @@ class _QuestionPage extends StatefulWidget {
     required this.value,
     required this.description,
     required this.error,
+    required this.submitFeedback,
     required this.active,
     required this.readOnly,
     required this.revealError,
@@ -510,13 +585,22 @@ class _QuestionPageState extends State<_QuestionPage> {
                   QuestionnaireRichText(widget.description),
                   const SizedBox(height: 16),
                 ],
-                Text(
-                  widget.readOnly
-                      ? 'Dina sparade svar'
-                      : 'Du kan hoppa över frågor.',
-                  style: AppTheme.bodyMuted,
-                ),
-                const SizedBox(height: 16),
+                if (widget.readOnly) ...[
+                  const Text('Dina sparade svar', style: AppTheme.bodyMuted),
+                  const SizedBox(height: 16),
+                ],
+                if (widget.submitFeedback != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      widget.submitFeedback!,
+                      style: AppTheme.body.copyWith(
+                        color: CupertinoColors.systemRed,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 QuestionCard(
                   question: widget.question,
                   error: widget.error,

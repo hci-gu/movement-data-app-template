@@ -77,6 +77,8 @@ String bankIdMessage(BankIdAttempt order) {
     return 'Your identity has been verified. Continue to the study.';
   }
   const messages = {
+    'testIdentityUnassigned':
+        'Your BankID identity is not assigned to this test persona. Contact the test administrator.',
     'outstandingTransaction': 'Open your BankID app.',
     'noClient': 'Open your BankID app to continue.',
     'started':

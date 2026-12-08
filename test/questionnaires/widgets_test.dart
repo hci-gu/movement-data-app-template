@@ -17,10 +17,24 @@ Future<void> lastPage(WidgetTester tester) async {
   }
 }
 
+CupertinoButton submitButton(WidgetTester tester) => tester.widget(
+  find.ancestor(
+    of: find.text('Skicka in svar'),
+    matching: find.byType(CupertinoButton),
+  ),
+);
+
+String progress(WidgetTester tester) => tester
+    .getSemantics(find.bySemanticsLabel('Besvarade frågor'))
+    .getSemanticsData()
+    .value;
+
 Future<ProviderContainer> form(
   WidgetTester tester,
   FakeQuestionnaireGateway gateway, {
   double scale = 1,
+  bool disableAnimations = true,
+  bool nestedScaffold = false,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -38,11 +52,15 @@ Future<ProviderContainer> form(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
+            disableAnimations: disableAnimations,
           ),
           child: child!,
         ),
-        home: const QuestionnaireScreen(questionnaireId: 'testfrm00000001'),
+        home: nestedScaffold
+            ? const CupertinoPageScaffold(
+                child: QuestionnaireScreen(questionnaireId: 'testfrm00000001'),
+              )
+            : const QuestionnaireScreen(questionnaireId: 'testfrm00000001'),
       ),
     ),
   );
@@ -61,6 +79,72 @@ QuestionnaireDefinition small(List<QuestionDefinition> questions) =>
     );
 
 void main() {
+  testWidgets('weekly choices and daily hours validate and update progress', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final gateway = FakeQuestionnaireGateway()
+      ..definition = small([
+        QuestionDefinition(
+          id: 'days',
+          text: 'Days per week',
+          type: QuestionType.singleChoice,
+          options: List.generate(8, (day) => QuestionOption('$day', '$day')),
+        ),
+        const QuestionDefinition(
+          id: 'hours',
+          text: 'Hours per day',
+          type: QuestionType.integer,
+          numberSettings: NumberSettings(min: 0, max: 24),
+        ),
+      ]);
+    await form(tester, gateway);
+    expect(progress(tester), '0 av 2');
+    for (var day = 0; day < 8; day++) {
+      expect(find.text('$day'), findsOneWidget);
+    }
+    await tester.tap(find.text('0'));
+    await tester.pump();
+    expect(progress(tester), '1 av 2');
+    await lastPage(tester);
+    final hours = find.byType(CupertinoTextField).hitTestable();
+    expect(
+      tester.widget<CupertinoTextField>(hours).keyboardType,
+      TextInputType.number,
+    );
+    expect(find.text('Det finns obesvarade frågor.'), findsOneWidget);
+    expect(submitButton(tester).onPressed, isNull);
+    for (final invalid in ['-1', '2.5', 'x24']) {
+      await tester.enterText(hours, invalid);
+      await tester.pump();
+      expect(
+        tester.widget<CupertinoTextField>(hours).controller!.text,
+        isEmpty,
+      );
+    }
+    await tester.enterText(hours, '25');
+    await tester.pump();
+    expect(progress(tester), '1 av 2');
+    expect(find.text('Ange högst 24.'), findsOneWidget);
+    expect(submitButton(tester).onPressed, isNull);
+    for (final valid in ['0', '24']) {
+      await tester.enterText(hours, valid);
+      await tester.pump();
+      expect(progress(tester), '2 av 2');
+      expect(submitButton(tester).onPressed, isNotNull);
+    }
+    await tester.enterText(hours, '');
+    await tester.pump();
+    expect(progress(tester), '1 av 2');
+    expect(submitButton(tester).onPressed, isNull);
+    await tester.enterText(hours, '24');
+    await tester.pump();
+    await tester.tap(find.text('Skicka in svar'));
+    await tester.pumpAndSettle();
+    expect(gateway.saved?.answers, {'days': '0', 'hours': 24});
+    semantics.dispose();
+  });
+
   testWidgets('a choice advances to its visible follow-up after 500 ms', (
     tester,
   ) async {
@@ -91,6 +175,66 @@ void main() {
     expect(find.text('Fråga 2 av 3'), findsOneWidget);
     expect(find.text('Follow-up').hitTestable(), findsWidgets);
     expect(gateway.submissions, 0);
+  });
+
+  testWidgets('keyboard dismissal during advancement preserves the next page', (
+    tester,
+  ) async {
+    final gateway = FakeQuestionnaireGateway()
+      ..definition = small(
+        List.generate(
+          8,
+          (i) => QuestionDefinition(
+            id: 'q$i',
+            text: 'Question $i',
+            type: QuestionType.text,
+          ),
+        ),
+      );
+    await form(tester, gateway, disableAnimations: false, nestedScaffold: true);
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.text('Nästa'));
+      await tester.pumpAndSettle();
+    }
+    final fullHeight = tester.getSize(find.byType(PageView)).height;
+    await tester.tap(find.byType(CupertinoTextField).hitTestable());
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PageView)).height, lessThan(fullHeight));
+    await tester.enterText(
+      find.byType(CupertinoTextField).hitTestable(),
+      'Answer',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    for (final bottom in [250.0, 200.0, 150.0, 100.0, 50.0, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: bottom);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Fråga 8 av 8'), findsOneWidget);
+    expect(find.text('Question 7').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('keyboard next does not move to a previous question', (
+    tester,
+  ) async {
+    final gateway = FakeQuestionnaireGateway()
+      ..definition = small(const [
+        QuestionDefinition(id: 'a', text: 'First', type: QuestionType.text),
+        QuestionDefinition(id: 'b', text: 'Second', type: QuestionType.text),
+        QuestionDefinition(id: 'c', text: 'Third', type: QuestionType.text),
+      ]);
+    await form(tester, gateway, disableAnimations: false);
+    await tester.tap(find.text('Nästa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CupertinoTextField).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(find.text('Fråga 2 av 3'), findsOneWidget);
+    expect(find.text('Second').hitTestable(), findsOneWidget);
   });
 
   testWidgets('short question content is vertically centered in its page', (
@@ -212,12 +356,8 @@ void main() {
       ]);
     await form(tester, gateway);
     await tester.enterText(find.byType(CupertinoTextField).hitTestable(), 'A');
-    tester.binding.handleAppLifecycleStateChanged(
-      AppLifecycleState.inactive,
-    );
-    tester.binding.handleAppLifecycleStateChanged(
-      AppLifecycleState.resumed,
-    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Fråga 1 av 2'), findsOneWidget);
     await tester.enterText(find.byType(CupertinoTextField).hitTestable(), 'B');
@@ -340,13 +480,12 @@ void main() {
       await tester.pump();
       // Reduced motion uses an immediate jump, with no transition to wait for.
       expect(find.text('Fråga 2 av 2'), findsOneWidget);
-      expect(find.text('Skicka in svar').hitTestable(), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(submitButton(tester).onPressed, isNull);
       semantics.dispose();
     },
   );
   testWidgets(
-    'submission reveals an invalid input beneath long instructions on a rebuilt page',
+    'server feedback reveals a rejected input beneath long instructions',
     (tester) async {
       final gateway = FakeQuestionnaireGateway()
         ..definition = small([
@@ -368,14 +507,21 @@ void main() {
           ),
         ]);
       final container = await form(tester, gateway);
-      container
-          .read(questionnaireControllerProvider('testfrm00000001').notifier)
-          .setAnswer('a', '-');
+      container.read(
+          questionnaireControllerProvider('testfrm00000001').notifier,
+        )
+        ..setAnswer('a', 1)
+        ..setAnswer('b', 'Answer')
+        ..setAnswer('c', 'Answer');
+      gateway.failure = const AnswerValidationError({
+        'a': 'Kontrollera talet.',
+      });
+      await tester.pumpAndSettle();
       await lastPage(tester);
       await tester.tap(find.text('Skicka in svar'));
       await tester.pumpAndSettle();
       expect(find.text('Fråga 1 av 3'), findsOneWidget);
-      expect(find.text('Ange ett heltal.').hitTestable(), findsOneWidget);
+      expect(find.text('Kontrollera talet.').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -457,6 +603,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(container.read(provider).answers.containsKey(qid(3)), false);
       expect(container.read(provider).answers[qid(7)], 3);
+      answerFixture(container.read(provider.notifier), branch: 'c');
+      container.read(provider.notifier).setAnswer(qid(7), 3);
+      await tester.pumpAndSettle();
       await lastPage(tester);
       await tester.tap(find.text('Skicka in svar'));
       await tester.pumpAndSettle();
@@ -550,15 +699,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     final provider = questionnaireControllerProvider('testfrm00000001');
-    container.read(provider.notifier).setAnswer(qid(7), '-');
+    container.read(provider.notifier)
+      ..setAnswer(qid(2), 'branch_c')
+      ..setAnswer(qid(12), 25);
     await tester.pumpAndSettle();
     await lastPage(tester);
-    await tester.tap(find.text('Skicka in svar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ange ett heltal.'), findsOneWidget);
+    expect(submitButton(tester).onPressed, isNull);
+    expect(find.text('Det finns obesvarade frågor.'), findsOneWidget);
+    expect(find.text('Ange högst 24.'), findsOneWidget);
     expect(
       tester
-          .getRect(find.text('Ange ett heltal.'))
+          .getRect(find.text('Ange högst 24.'))
           .overlaps(const Rect.fromLTWH(0, 44, 390, 800)),
       true,
     );
@@ -621,10 +772,9 @@ void main() {
         {'a': '-'},
       );
       await lastPage(tester);
-      await tester.tap(find.text('Skicka in svar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Fråga 1 av 3'), findsOneWidget);
-      expect(find.text('Ange ett heltal.'), findsOneWidget);
+      expect(submitButton(tester).onPressed, isNull);
+      expect(find.text('Fråga 3 av 3'), findsOneWidget);
+      expect(find.text('Det finns obesvarade frågor.'), findsOneWidget);
       expect(gateway.submissions, 0);
       expect(tester.takeException(), isNull);
     },
@@ -633,6 +783,7 @@ void main() {
   testWidgets(
     'branch removal preserves active question by ID and uses preceding page if it disappears',
     (tester) async {
+      final semantics = tester.ensureSemantics();
       final gateway = FakeQuestionnaireGateway()
         ..definition = small(const [
           QuestionDefinition(
@@ -659,21 +810,28 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Fråga 2 av 3'), findsOneWidget);
+      expect(progress(tester), '1 av 3');
       await tester.enterText(
         find.byType(CupertinoTextField).hitTestable(),
         'hidden draft',
       );
+      await tester.pump();
+      expect(progress(tester), '2 av 3');
       c.setAnswer('a', 'no');
       await tester.pumpAndSettle();
       expect(find.text('Fråga 1 av 2'), findsOneWidget);
+      expect(progress(tester), '1 av 2');
       expect(c.state.answers.containsKey('b'), false);
       await tester.tap(find.text('Nästa'));
       await tester.pumpAndSettle();
       c.setAnswer('a', 'yes');
       await tester.pumpAndSettle();
       expect(find.text('Fråga 3 av 3'), findsOneWidget);
+      expect(progress(tester), '1 av 3');
+      expect(submitButton(tester).onPressed, isNull);
       expect(find.text('Always').hitTestable(), findsWidgets);
       expect(tester.takeException(), isNull);
+      semantics.dispose();
     },
   );
 
@@ -691,6 +849,11 @@ void main() {
         'retained',
       );
       await lastPage(tester);
+      await tester.enterText(
+        find.byType(CupertinoTextField).hitTestable(),
+        'Last answer',
+      );
+      await tester.pump();
       gateway.failure = const AnswerValidationError({
         'a': 'Server rejected this answer',
       });
@@ -723,6 +886,7 @@ void main() {
       gate.complete(
         const QuestionnaireResponse('saved', 'testfrm00000001', {
           'a': 'retained',
+          'b': 'Last answer',
         }),
       );
       await tester.pumpAndSettle();

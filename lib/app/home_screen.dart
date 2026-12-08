@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../enrollment/guardians_sheet.dart';
 import '../session/controller.dart';
 import '../session/participant_sheet.dart';
-import '../steps/upload_card.dart';
+import '../steps/upload_sheet.dart';
 import '../questionnaires/controller.dart';
 import '../ui/theme.dart';
 import '../ui/sheet.dart';
@@ -84,69 +84,64 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               data: (entries) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (entries.length > 1)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        '1. Questionnaires',
+                        style: AppTheme.cardTitle,
+                      ),
+                    ),
                   for (final entry in entries)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
-                      child: AppCard(
-                        backgroundColor: entry.completed
-                            ? AppTheme.foam
-                            : CupertinoColors.white,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  entry.completed
-                                      ? CupertinoIcons.check_mark_circled_solid
-                                      : CupertinoIcons.circle,
-                                  color: AppTheme.ocean,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    entry.summary.name,
-                                    style: AppTheme.cardTitle,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (entry.summary.occurrence != 'once')
-                              const Padding(
-                                padding: EdgeInsets.only(top: 12),
-                                child: Text(
-                                  'This questionnaire is not supported by this app. Please contact the study team.',
-                                ),
-                              )
-                            else ...[
-                              const SizedBox(height: 16),
-                              CupertinoButton(
-                                onPressed: () async {
-                                  await context.pushNamed(
-                                    'questionnaire',
-                                    pathParameters: {'id': entry.summary.id},
-                                  );
-                                  if (context.mounted) {
-                                    ref.invalidate(questionnaireListProvider);
-                                  }
-                                },
-                                child: Text(
-                                  entry.completed
-                                      ? 'Review saved answers'
-                                      : 'Open questionnaire',
-                                ),
-                              ),
-                            ],
-                          ],
+                      child: _ChecklistCard(
+                        actionKey: ValueKey(
+                          'open-questionnaire-${entry.summary.id}',
                         ),
+                        number: entries.length == 1 ? 1 : null,
+                        title: entry.summary.name,
+                        completed:
+                            entry.completed &&
+                            entry.summary.occurrence == 'once',
+                        detail: entry.summary.occurrence != 'once'
+                            ? 'This questionnaire is not supported by this app. Please contact the study team.'
+                            : null,
+                        onPressed: entry.summary.occurrence != 'once'
+                            ? null
+                            : () async {
+                                await context.pushNamed(
+                                  'questionnaire',
+                                  pathParameters: {'id': entry.summary.id},
+                                );
+                                if (context.mounted) {
+                                  ref.invalidate(questionnaireListProvider);
+                                }
+                              },
                       ),
                     ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            const StepUploadCard(),
+            if (state.questionnaires.isLoading || state.questionnaires.hasError)
+              const SizedBox(height: 16),
+            _ChecklistCard(
+              actionKey: const ValueKey('show-step-upload'),
+              number: state.questionnaires.asData?.value.isEmpty == true
+                  ? 1
+                  : 2,
+              title: 'Share step data',
+              detail: state.stepsCompleted
+                  ? null
+                  : 'Review and upload your step history.',
+              completed: state.stepsCompleted,
+              onPressed: () => showAppSheet(
+                context,
+                const ParticipantSheet(child: StepUploadSheet()),
+              ),
+            ),
           ],
           const SizedBox(height: 28),
           CupertinoButton.filled(
@@ -168,6 +163,72 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ChecklistCard extends StatelessWidget {
+  final Key actionKey;
+  final int? number;
+  final String title;
+  final String? detail;
+  final bool completed;
+  final VoidCallback? onPressed;
+
+  const _ChecklistCard({
+    required this.actionKey,
+    this.number,
+    required this.title,
+    this.detail,
+    required this.completed,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final card = AppCard(
+      backgroundColor: completed
+          ? AppTheme.completedBackground
+          : CupertinoColors.white,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (number != null) ...[
+            Text('$number.', style: AppTheme.cardTitle),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTheme.cardTitle),
+                if (detail != null) ...[
+                  const SizedBox(height: 6),
+                  Text(detail!, style: AppTheme.body),
+                ],
+              ],
+            ),
+          ),
+          if (completed) ...[
+            const SizedBox(width: 8),
+            const Icon(
+              CupertinoIcons.check_mark_circled_solid,
+              color: AppTheme.completedCheck,
+              semanticLabel: 'Completed',
+            ),
+          ] else if (onPressed != null) ...[
+            const SizedBox(width: 8),
+            const Icon(CupertinoIcons.chevron_right, color: AppTheme.ocean),
+          ],
+        ],
+      ),
+    );
+    if (onPressed == null) return card;
+    return CupertinoButton(
+      key: actionKey,
+      padding: EdgeInsets.zero,
+      onPressed: onPressed,
+      child: card,
     );
   }
 }

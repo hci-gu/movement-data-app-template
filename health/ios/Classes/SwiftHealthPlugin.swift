@@ -145,6 +145,9 @@ public class SwiftHealthPlugin: NSObject, FlutterPlugin {
     else if call.method.elementsEqual("requestAuthorization") {
       try! requestAuthorization(call: call, result: result)
     }
+    else if call.method.elementsEqual("hasLimitedStepHistory") {
+      hasLimitedStepHistory(result: result)
+    }
 
     /// Handle getData
     else if call.method.elementsEqual("getData") {
@@ -190,6 +193,24 @@ public class SwiftHealthPlugin: NSObject, FlutterPlugin {
 
   func checkIfHealthDataAvailable(call: FlutterMethodCall, result: @escaping FlutterResult) {
     result(HKHealthStore.isHealthDataAvailable())
+  }
+
+  func hasLimitedStepHistory(result: @escaping FlutterResult) {
+    // The iOS 27 SDK first ships with the Swift 6.4 compiler in Xcode 27.
+    #if compiler(>=6.4)
+    if #available(iOS 27.0, *),
+      let steps = HKObjectType.quantityType(forIdentifier: .stepCount)
+    {
+      healthStore.getEarliestAuthorizedSampleDate(for: [steps]) { dates, error in
+        let isLimited = error == nil && dates?[steps] != nil
+        DispatchQueue.main.async {
+          result(isLimited)
+        }
+      }
+      return
+    }
+    #endif
+    result(false)
   }
 
   func hasPermissions(call: FlutterMethodCall, result: @escaping FlutterResult) throws {
