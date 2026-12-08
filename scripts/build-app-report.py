@@ -251,11 +251,12 @@ def main() -> None:
     manifest["cases"].extend(browser)
     manifest["requiredCases"].extend(c["id"] for c in browser)
     validate_manifest(manifest, capture_dir)
-    for name, command in [("android-release", [flutter, "build", "apk", "--release"]), ("ios-simulator", [flutter, "build", "ios", "--simulator"])]:
-        if args.skip_builds or (name == "ios-simulator" and platform.system() != "Darwin"):
-            checks.append({"name": name, "status": "not run"})
-        else:
-            run(command, name, checks)
+    if (args.skip_builds or platform.system() != "Darwin" or not shutil.which("xcrun")
+            or subprocess.run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"],
+                              capture_output=True).returncode):
+        checks.append({"name": "ios-simulator", "status": "not run"})
+    else:
+        run([flutter, "build", "ios", "--simulator"], "ios-simulator", checks)
     revision = subprocess.check_output([executable("git"), "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output([executable("git"), "status", "--porcelain"], cwd=ROOT, text=True).strip():
         revision += " + working changes"

@@ -60,7 +60,7 @@ func TestTokenCachingExpiryAndConcurrentCollection(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			r, err := c.Collect(context.Background(), "order")
-			if err != nil || r.PersonalNumber != "200001012384" {
+			if err != nil || r.PersonalNumber != "200001012384" || r.GivenName != "Test" || r.Surname != "Person" {
 				t.Errorf("result: %v %v", r, err)
 			}
 		}()

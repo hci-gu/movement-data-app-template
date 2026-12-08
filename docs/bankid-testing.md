@@ -25,7 +25,7 @@ cs-test:CLIENT_SECRET
 Do not commit credentials or put them in Flutter build arguments. The runner
 reads them without printing values, builds the API, creates an isolated evidence
 keyring and database under ignored `api/.local/kontoapi/`, and publishes
-`deploy/test-consent.txt` as `kontoapi-technical-v1`. This consent is only for
+`deploy/test-consent.txt` as `kontoapi-technical-v2`. This consent is only for
 technical tests and does not enrol anyone in a research study.
 
 From the repository root:
@@ -61,7 +61,7 @@ Homebrew LLVM's LLDB lacks the `device` command used to launch on an iPhone.
 An iOS simulator on this Mac can use `http://127.0.0.1:8090`; Android Emulator
 uses `http://10.0.2.2:8090`. Physical BankID and HealthKit tests need an iPhone.
 The backend needs VPN access; the phone needs connectivity to the backend and
-the appropriate test BankID setup. Return manually from BankID after identifying.
+a real BankID. Return manually from BankID after identifying.
 
 For guardian browser testing, expose port 8090 through a public HTTPS origin and
 restart with that origin. If using a local tunnel forwarding over loopback:
@@ -110,7 +110,7 @@ environment variables. Direct BankID certificates are no longer needed.
 
 | Variable | Meaning |
 | --- | --- |
-| `KONTOAPI_ENVIRONMENT` | `disabled` (default), `test`, or `production`. Enabled modes require credentials and evidence keys. |
+| `KONTOAPI_ENVIRONMENT` | All three application profiles use `production`. The backend also accepts `disabled` (default) and the legacy `test` setting. KontoAPI uses real BankID on its test host. Enabled modes require credentials and evidence keys. |
 | `KONTOAPI_URL` | API HTTPS origin; test: `https://sptest.it.gu.se:9444`. |
 | `KONTOAPI_TOKEN_URL` | ADFS HTTPS token URL; test: `https://idptest.it.gu.se/adfs/oauth2/token/`. |
 | `KONTOAPI_CLIENT_ID`, `KONTOAPI_CLIENT_SECRET`, `KONTOAPI_API_KEY` | Backend credentials only. |
@@ -132,7 +132,7 @@ From `api/` with the desired configuration:
 ```sh
 go build -o app .
 ./app bankid publish-consent --file ../deploy/test-consent.txt \
-  --version kontoapi-technical-v1 --title 'KontoAPI technical test' --dir ./pb_data
+  --version kontoapi-technical-v2 --title 'KontoAPI technical test' --dir ./pb_data
 ./app serve --http=0.0.0.0:8090 --dir ./pb_data
 ```
 

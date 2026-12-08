@@ -98,6 +98,10 @@ class StepsController extends StateNotifier<StepsState> {
         samples: List.unmodifiable(result.samples),
         limitedAccess: result.authorized && result.limitedAccess,
       );
+    } on UnsupportedError catch (error) {
+      if (active) {
+        state = StepsState(phase: StepsPhase.error, error: error.message);
+      }
     } catch (_) {
       if (active) {
         state = const StepsState(

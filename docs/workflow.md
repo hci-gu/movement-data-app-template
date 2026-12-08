@@ -1,46 +1,13 @@
-# Building a study app from the template
+# Building a new study app
 
-1. Read the supplied files in `context/` for the study purpose, participant groups,
-   consent, questionnaire, data collection and branding. Record source locations,
-   agreed decisions and unresolved questions in the study's documentation. Read
-   [design and copy guidelines](design-guidelines.md) before adapting any screen.
-2. Set up the Go/PocketBase server in `api/` using
-   [BankID setup and testing](bankid-testing.md). Configure the intended database,
-   KontoAPI credentials, evidence keyring and public guardian URL.
-   For the existing OpenShift test target, use [remote test deployment](test-deployment.md)
-   to configure storage, initialize technical consent and run the phone against HTTPS.
-3. **Populate and verify the study's consent in PocketBase**, following
-   [Publish study consent](#publish-study-consent) below. Updating app copy or
-   adding a text file alone does not populate the consent record.
-4. Populate questionnaire definitions from `context/` with a reproducible Go
-   migration. Follow [questionnaire data](questionnaire-data.md) for wording,
-   choices, settings, branching and verification; apply the seed to the intended
-   database and check the records.
-5. Adapt the source using [the customization guide](customization.md). Shared
-   widgets live in `lib/ui/`; questionnaire inputs in `lib/questionnaires/widgets/`;
-   study copy in `lib/study/`; flow composition in `lib/app/`; collection behavior
-   in `lib/steps/`. Review native names, identifiers and permission descriptions.
-   Apply [delivery readiness](#delivery-readiness): final study content and working
-   enrollment are requirements for the generated app.
-6. **Create and install a study-specific app icon** when image generation tools
-   are available. Normalize the artwork to 1024 × 1024 and run the checked-in
-   resizing/installation helper for every Xcode icon slot, following
-   [Study app icon](#study-app-icon) below. Validate the generated assets before
-   the final build.
-7. Install dependencies with `flutter pub get`, then run `flutter analyze` and
-   `flutter test`. In `api/`, run `go test ./...` and `go build -o app .`.
-   Build with `flutter build apk --release` and `flutter build ios --simulator`.
-   The app's main target is iOS; complete [manual review](manual-review.md),
-   including BankID handoff and HealthKit permission checks on a physical iPhone
-   before participant use. Report any unavailable checks or setup steps.
-8. **End by showcasing the finished app in `app_report.html`.** Follow
-   [Demo gallery and app report](app-report.md): update preview cases, generate
-   the report with `--study` and the study consent source, inspect every screen
-   and scroll continuation, fix rendering problems, and regenerate after the last
-   change. Link the generated report in the final response. The report must use
-   the adapted app's content and record actual verification results. Review the
-   [visual acceptance criteria](design-guidelines.md#visual-acceptance), including
-   small screens and enlarged text.
+1. Start a fresh application and database from the template. Read the source files in `context/`. Use the app name when it is evident. If the name is unclear, ask the owner for it and wait before generating artwork or implementing the app.
+2. Generate the study icon as the first design asset. Follow the [icon guide](app-icons.md) to install and check it. Sample the icon's background and primary motif colors from the final opaque master. Compare each with the default scaffold background (`#F7FAFC`) using the sRGB relative-luminance contrast ratio. Use the higher-contrast candidate as the main app color in `lib/ui/theme.dart`. Check button labels against their fill and preserve readable text and semantic error/success colors. Follow the [design guidelines](design-guidelines.md).
+3. Initialize the private profiles with `python scripts/study-profile.py init`. Fill the chosen root file, `.env.local`, `.env.test`, or `.env.prod`, using the corresponding example in `deploy/profiles/`. Use a separate database and evidence keyring for each environment. Enter the Go API origin in `API_BASE_URL`, the reachable HTTPS guardian-page origin in `BANKID_PUBLIC_URL`, and the institutional KontoAPI endpoints and credentials in their named fields. Use a reachable LAN address or tunnel for a physical phone. Configure trusted proxies only for your ingress. Filled profiles stay out of version control.
+4. Choose localhost, test or prod for the application deployment. All three use real production BankID through KontoAPI. The owner may deploy straight to production. Start the selected Go service with `python scripts/study-profile.py api local` and the Flutter client with `python scripts/study-profile.py app local`, substituting the desired profile. The API command binds loopback for local operation. In a deployment, inject the server variables, mount the keyring and persistent database, and expose the service through HTTPS. The app receives only its public API URL.
+5. Use KontoAPI for BankID identification. In feature requests, “sign”, “verify”, “verification” and “identification” refer to the same identity step. Request the verified name and personal number and derive age on the server. After identification, display the applicable consent text and record the participant's explicit acceptance in the app. Guardians verify their own identity and accept in the guardian browser flow when required. Keep identity evidence, the accepted document version, and withdrawal records distinct.
+6. Extract approved consent, preserve its wording and source reference, and publish an immutable version to the intended PocketBase database. Verify the document shown after login and its receipt. Keep draft wording in owner review until approved. Seed questionnaires using the [questionnaire guide](questionnaire-data.md), and verify the resulting definitions. Implement study-specific data collection and copy from the supplied material.
+7. Run `flutter analyze` and `flutter test` from the root and `go test ./...` from `api/` on every development platform. Use fake health readers for widget tests. iOS is the primary participant platform. Where Xcode is supported, build for the iOS simulator and run iOS diagnostics. Omit those checks elsewhere and record that fact. Verify real BankID handoff and HealthKit on a physical iPhone before enrolling participants. Where Android tooling is available, exercise navigation, forms and consent widgets using the Android target platform. Skip native step collection and HealthKit checks on Android.
+8. Generate and visually review the [app report](app-report.md) with the study's actual definitions, approved participant copy and captures across the enabled screens. Record automated checks, available platform checks and physical-device results separately.
 
 ## Delivery readiness
 
@@ -118,7 +85,7 @@ Verify all of the following before calling consent setup complete:
   `documentHash`, with exactly one current consent record.
 - Authenticated `GET /api/consent/current` on the app's configured `API_BASE_URL`
   returns that same document.
-- KontoAPI authenticates a test identity; the app then displays the full consent.
+- A tester identifies through KontoAPI using real BankID and then sees the full consent.
   An explicit acceptance produces a receipt for that version. Authentication alone
   must leave study tasks blocked.
 
@@ -167,7 +134,7 @@ requirements, prompt guidance, dependencies, supported inputs and verification.
 With Python 3.11+ and the icon dependency environment prepared, run:
 
 ```sh
-build/icon-tools/bin/python scripts/prepare-app-icons.py assets/icon/source.png
+build/icon-tools/bin/python scripts/prepare-app-icons.py assets/icon/source.png --theme-colors "$ICON_BACKGROUND" "$ICON_PRIMARY"
 build/icon-tools/bin/python scripts/prepare-app-icons.py --check
 ```
 

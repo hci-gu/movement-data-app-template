@@ -25,7 +25,17 @@ Questionnaires and step upload can be completed in either order. The baseline
 has no study-specific questionnaire seeds; synthetic examples live in tests and
 the separate demo entry point.
 
-With ignored test credentials in the repository root, connect to GU VPN and run:
+Start a new study using the [workflow](docs/workflow.md). Initialize its private environment files:
+
+```sh
+python scripts/study-profile.py init
+```
+
+Fill in `.env.local`, `.env.test`, or `.env.prod`. Start the selected backend with `python scripts/study-profile.py api local` and the app in another terminal with `python scripts/study-profile.py app local`. Substitute `test` or `prod` for the chosen application environment. All three profiles use real BankID through KontoAPI. The app launcher passes only the public backend origin to Flutter.
+
+For a physical phone on a trusted LAN, run `python scripts/study-profile.py api local --listen 0.0.0.0:8090` and set `API_BASE_URL` to the computer's reachable address. Guardian invitations need an HTTPS origin reachable by the guardian's browser. Keyring paths in a local profile are relative to `api/` unless absolute.
+
+For the disposable technical test setup, connect to GU VPN and run:
 
 ```sh
 python3 scripts/run-kontoapi-test.py

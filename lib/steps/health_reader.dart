@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:health/health.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 String get healthSourceName =>
     Platform.isIOS ? 'Apple Health' : 'your health app';
@@ -22,7 +21,9 @@ class NativeHealthReader implements HealthReader {
     : health = health ?? HealthFactory();
   @override
   Future<HealthRead> read() async {
-    if (Platform.isAndroid) await Permission.activityRecognition.request();
+    if (!Platform.isIOS) {
+      throw UnsupportedError('Apple Health step collection requires an iPhone.');
+    }
     final authorized = await health.requestAuthorization(
       [HealthDataType.STEPS],
       permissions: [HealthDataAccess.READ],

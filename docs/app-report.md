@@ -77,8 +77,9 @@ are demo-only.
    final response and state any unverified device-dependent behavior.
 
 The command exports content, runs analysis and the complete Flutter/Go suites,
-captures screenshots, builds the backend and Android release app, and builds the
-iOS simulator app on macOS. Missing captures, unreachable questions, rendering
+captures screenshots, exercises Android widget behavior with in-memory services,
+builds the backend, and builds the iOS app when the simulator SDK is available.
+Missing captures, unreachable questions, rendering
 exceptions, unexpected HTTP calls and failed checks stop generation. The final
 HTML is replaced atomically only after success. A failed run leaves any previous
 report unchanged and explicitly reports that it is stale.

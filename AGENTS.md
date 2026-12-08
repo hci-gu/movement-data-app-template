@@ -2,6 +2,8 @@
 
 ## Purpose and starting point
 
+Each adaptation starts a new application. Resolve the name from context or ask the owner before implementation. Generate the icon first, then choose its background or primary motif color according to which has greater contrast against the default scaffold. Follow the workflow for profile selection and verification.
+
 This repository is a reusable research-app template. Its current implementation is an iOS-focused Flutter app for authenticating with BankID through KontoAPI, explicitly accepting study consent, reading Apple Health step data, previewing it, and uploading it to a Go/PocketBase backend. A specific application is created by adding application context and adapting the template to those requirements.
 
 **Read [docs/workflow.md](docs/workflow.md) first for setup and deployment work.** It is the primary workflow guide (VIP), covering PocketBase setup, publishing consent from `context/`, questionnaire seeding, study app icons, builds and verification. Use the detailed resources below for operational details.
@@ -92,5 +94,5 @@ Apply context to `lib/study/`, `lib/app/environment.dart`, the relevant features
 - For Python helper changes, use `python -m py_compile <changed-files>` for a syntax check.
 - When adapting study branding, use image generation when available, then run `scripts/prepare-app-icons.py` and its `--check` mode following [the icon guide](docs/app-icons.md). Include the source, 1024px master and complete Xcode icon set in the study changes.
 - Verify BankID handoff and HealthKit permissions on a physical iPhone before participant use. Report any checks that could not run and what remains unverified.
-- For integrated changes, run the complete `flutter test` suite, `flutter build apk --release`, and `flutter build ios --simulator`. Keep [manual review](docs/manual-review.md) current.
+- Run the complete Flutter and Go suites on every development platform. Exercise Android widget behavior with fake services when possible. Skip native health collection on Android. Run iOS builds and diagnostics where Xcode is available. Keep [manual review](docs/manual-review.md) current.
 - Finish every study-app adaptation with a freshly generated and visually reviewed `app_report.html`. Follow [the report guide](docs/app-report.md), use `--study` to reject template fallback content, cover every app screen/overlay and enabled questionnaire question, and link the report in the final response. Update preview cases alongside new UI. Do not claim complete coverage when required captures or checks failed, and report device-dependent checks separately.

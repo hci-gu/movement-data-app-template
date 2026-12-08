@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:research_steps_template/demo/cases.dart';
 import 'package:research_steps_template/demo/data.dart';
@@ -8,20 +9,25 @@ import 'package:research_steps_template/questionnaires/models.dart';
 import 'package:research_steps_template/study/content.dart';
 
 void main() {
-  testWidgets('gallery opens the real introduction and returns to case list', (
-    tester,
-  ) async {
-    await tester.pumpWidget(DemoGallery(study: DemoStudy.generated()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Welcome'));
-    await tester.pumpAndSettle();
-    expect(find.text(StudyContent.title), findsOneWidget);
-    expect(find.text('DEMO · sample data'), findsOneWidget);
-    await tester.tap(find.text('Gallery'));
-    await tester.pumpAndSettle();
-    expect(find.text('Explore every screen'), findsOneWidget);
-    expect(find.byType(DemoPreview), findsNothing);
-  });
+  testWidgets(
+    'gallery opens the real introduction and returns to case list',
+    (tester) async {
+      await tester.pumpWidget(DemoGallery(study: DemoStudy.generated()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Welcome'));
+      await tester.pumpAndSettle();
+      expect(find.text(StudyContent.title), findsOneWidget);
+      expect(find.text('DEMO · sample data'), findsOneWidget);
+      await tester.tap(find.text('Gallery'));
+      await tester.pumpAndSettle();
+      expect(find.text('Explore every screen'), findsOneWidget);
+      expect(find.byType(DemoPreview), findsNothing);
+    },
+    variant: TargetPlatformVariant(const {
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   test(
     'unexpected HTTP calls are blocked before reaching a transport',

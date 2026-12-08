@@ -18,7 +18,11 @@ import (
 )
 
 func main() {
-	if os.Getenv("STUDY_SKIP_DOTENV") != "1" {
+	if profile := os.Getenv("STUDY_PROFILE_FILE"); profile != "" {
+		if err := godotenv.Overload(profile); err != nil {
+			log.Fatal(err)
+		}
+	} else if os.Getenv("STUDY_SKIP_DOTENV") != "1" {
 		if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 			log.Fatal(err)
 		}

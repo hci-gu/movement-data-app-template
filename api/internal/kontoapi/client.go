@@ -28,6 +28,8 @@ type Order struct {
 type Result struct {
 	Status         string `json:"status"`
 	PersonalNumber string `json:"personalNumber,omitempty"`
+	GivenName      string `json:"givenName,omitempty"`
+	Surname        string `json:"surname,omitempty"`
 	Raw            string `json:"response"`
 }
 type Provider interface {
@@ -182,7 +184,7 @@ func (c *Client) Collect(ctx context.Context, ref string) (Result, error) {
 		return Result{Status: "pending"}, nil
 	}
 	parts := strings.Split(value, ":")
-	if len(parts) != 3 || len(parts[0]) != 12 {
+	if len(parts) != 3 || len(parts[0]) != 12 || strings.TrimSpace(parts[1]) == "" || strings.TrimSpace(parts[2]) == "" {
 		return Result{}, errors.New("unrecognized KontoAPI authentication response")
 	}
 	for _, digit := range parts[0] {
@@ -190,7 +192,7 @@ func (c *Client) Collect(ctx context.Context, ref string) (Result, error) {
 			return Result{}, errors.New("invalid KontoAPI identity")
 		}
 	}
-	return Result{Status: "complete", PersonalNumber: parts[0], Raw: value}, nil
+	return Result{Status: "complete", PersonalNumber: parts[0], GivenName: strings.TrimSpace(parts[1]), Surname: strings.TrimSpace(parts[2]), Raw: value}, nil
 }
 func (c *Client) QRImage(ctx context.Context, order Order) (string, error) {
 	raw, err := c.call(ctx, "POST", "/api/Bankid/GetQrImage", order.Raw, true)

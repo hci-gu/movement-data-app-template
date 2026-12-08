@@ -219,17 +219,35 @@ def build(root: Path, source: Path, *, crop: bool = False, background: str | Non
     check_assets(root / MASTER, catalog)
 
 
+def theme_color(background: str, primary: str) -> str:
+    def luminance(color: str) -> float:
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+            raise ValueError("Use #RRGGBB for each sampled icon color.")
+        channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+        return sum(v * w for v, w in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+    scaffold = luminance("#F7FAFC")
+    def contrast(color: str) -> float:
+        lo, hi = sorted((scaffold, luminance(color)))
+        return (hi + 0.05) / (lo + 0.05)
+
+    return max((background, primary), key=contrast).upper()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", nargs="?", type=Path, help="Generated or supplied square artwork, at least 1024px")
     parser.add_argument("--check", action="store_true", help="Validate installed icons without writing any files")
     parser.add_argument("--crop", action="store_true", help="Explicitly center-crop nonsquare artwork before resizing")
     parser.add_argument("--background", help="Flatten transparent artwork on an explicit #RRGGBB color")
+    parser.add_argument("--theme-colors", nargs=2, metavar=("ICON_BACKGROUND", "ICON_PRIMARY"),
+                        help="Set the app primary color from these two sampled #RRGGBB colors")
     parser.add_argument("--project-root", type=Path, default=ROOT, help="Template root (defaults to this repository)")
     args = parser.parse_args()
     root = args.project_root.expanduser().resolve()
     if args.check:
-        if args.source or args.crop or args.background:
+        if args.source or args.crop or args.background or args.theme_colors:
             parser.error("--check cannot be combined with a source or conversion options")
         project_layout(root)
         check_assets(root / MASTER, root / CATALOG)
@@ -237,7 +255,18 @@ def main() -> None:
     else:
         if args.source is None:
             parser.error("Provide a source image, or use --check")
+        if args.theme_colors:
+            color = theme_color(*args.theme_colors)
+            theme = root / "lib/ui/theme.dart"
+            original = theme.read_bytes()
+            updated, matches = re.subn(rb"(static const Color ocean = Color\(0xFF)[a-fA-F0-9]{6}(\);)",
+                                      lambda m: m[1] + color[1:].encode() + m[2], original)
+            if matches != 1:
+                raise ValueError("Cannot identify the app primary color in lib/ui/theme.dart.")
         build(root, args.source.expanduser(), crop=args.crop, background=args.background)
+        if args.theme_colors:
+            atomic_write(theme, updated)
+            print(f"App primary color: {color}")
         print(f"Master: {root / MASTER}")
         print(f"Installed 13 PNGs in {root / CATALOG} for all 19 iPhone/iPad/App Store slots.")
         print("Next: inspect small icons, build iOS, then validate the signed archive before App Store upload.")

@@ -7,6 +7,8 @@ artwork, normalized master and installed assets in the study repository.
 
 ## What Apple requires and what this template uses
 
+Generate the study icon before implementing the app UI. Sample its background and primary motif from the artwork, then pass both hex colors to the installer. For example, `python scripts/prepare-app-icons.py assets/icon/source.png --theme-colors "#EEF4F2" "#175A51"` compares the two against the default scaffold and sets the higher-contrast color in `lib/ui/theme.dart`. Replace the example colors with the actual sampled colors.
+
 Apple supports a single 1024 × 1024 source or individually supplied sizes in an
 asset catalog. This template already uses **All Sizes**; the helper preserves
 that layout and fills every iPhone, iPad and App Store slot. Pixel dimensions are

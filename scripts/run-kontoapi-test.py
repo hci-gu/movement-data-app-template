@@ -46,7 +46,7 @@ def main():
         if key.startswith(("BANKID_", "KONTOAPI_", "STUDY_")):
             del environment[key]
     environment.update({
-        "STUDY_SKIP_DOTENV": "1", "KONTOAPI_ENVIRONMENT": "test",
+        "STUDY_SKIP_DOTENV": "1", "KONTOAPI_ENVIRONMENT": "production",
         "KONTOAPI_URL": args.kontoapi_url, "KONTOAPI_TOKEN_URL": args.token_url,
         "KONTOAPI_API_KEY": values["ak-test"], "KONTOAPI_CLIENT_ID": values["cid-test"],
         "KONTOAPI_CLIENT_SECRET": values["cs-test"], "STUDY_SECRETS_FILE": str(keyring),
@@ -59,7 +59,7 @@ def main():
     first = not (data / "data.db").exists()
     if first:
         subprocess.run([str(binary), "bankid", "publish-consent", "--file", str(ROOT / "deploy" / "test-consent.txt"),
-                        "--version", "kontoapi-technical-v1", "--title", "KontoAPI technical test", "--dir", str(data)],
+                        "--version", "kontoapi-technical-v2", "--title", "KontoAPI technical test", "--dir", str(data)],
                        cwd=ROOT / "api", env=environment, check=True)
     if args.prepare_only:
         print("Test backend built; disposable database and technical consent initialized.")

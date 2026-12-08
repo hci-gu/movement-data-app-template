@@ -162,7 +162,7 @@ deployed credentials, TLS trust and network path without printing identity or
 credential data. It creates no study session or consent. The unused upstream
 order expires naturally because KontoAPI documents no cancellation endpoint.
 
-Confirm the init log reports `kontoapi-technical-v1` with `current=true` on this
+Confirm the init log reports `kontoapi-technical-v2` with `current=true` on this
 fresh deployment. Then complete identity verification on the phone and check
 that `/consent` displays that document before explicit acceptance. Test guardian
 invitations using the same public HTTPS origin and the appropriate test identities.
@@ -191,8 +191,8 @@ not select provider URLs automatically: supply the confirmed production
 `KONTOAPI_URL`, `KONTOAPI_TOKEN_URL` and all three matching production credentials
 together. Production endpoint/credential values are intentionally not guessed.
 Keep production-connected tests in a separate deployment/database/keyring so
-test and real identities do not share state. Replace the technical consent's
-test-identity wording with suitable reviewed text before using real identities.
+each deployment keeps its own records. Technical consent version 2 describes
+real BankID identification. Publish approved study consent before enrollment.
 
 ## Preparation verification — 2026-11-03
 
@@ -229,7 +229,7 @@ test-identity wording with suitable reviewed text before using real identities.
 - All three configured ingress peer IPs were observed among the pod's HTTP
   connections during public endpoint checks.
 
-Still requiring manual verification: completion of a test BankID identity,
+Still requiring manual verification: identification with a real BankID,
 explicit participant consent and receipt, guardian approval, and native HealthKit
 permission/read/upload flows on the iPhone. Relaunch Flutter using the remote
 define file above before testing; an already installed local build keeps its

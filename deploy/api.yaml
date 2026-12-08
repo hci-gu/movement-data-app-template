@@ -35,7 +35,7 @@ spec:
                     - bankid
                     - publish-consent
                     - --file=/pb/consent/test-consent.txt
-                    - --version=kontoapi-technical-v1
+                    - --version=kontoapi-technical-v2
                     - --title=KontoAPI technical test
                     - --if-missing
                     - --dir=/pb/pb_data
