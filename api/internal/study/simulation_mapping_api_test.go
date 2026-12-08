@@ -3,16 +3,12 @@
 package study
 
 import (
-	"app/internal/testidentity"
 	"encoding/json"
-	"net/http"
 	"testing"
 )
 
 func TestSuperuserCanManageMappingsThroughPocketBase(t *testing.T) {
-	s, _, _ := simulationService(t, testidentity.File{RunID: "test-run", Personas: simulationFile("200001010004").Personas[:1]})
-	h := simulationHandler(t, s)
-	mapping, _ := s.App.FindFirstRecordByFilter("test_identity_mappings", "role = 'participant'")
+	s, f, h, mapping := simulationService(t, "200001010004")
 	admin, err := newRecord(s.App, "_superusers")
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +41,10 @@ func TestSuperuserCanManageMappingsThroughPocketBase(t *testing.T) {
 		}
 		if created.Real != testOtherActor || created.Test != "201101011003" {
 			t.Fatal("formatted identities were not normalized")
+		}
+		_, _, user := authenticate(t, s, f, h, testOtherActor)
+		if user.GetString("personalNumber") != created.Test {
+			t.Fatal("normalized mapping was not applied to authentication")
 		}
 		requireCode(t, h, "PATCH", base+"/"+created.ID, token, map[string]any{"testPersonalNumber": "20120101-1003"}, 200)
 		saved, err := s.App.FindRecordById("test_identity_mappings", created.ID)
@@ -106,12 +106,4 @@ func TestSuperuserCanManageMappingsThroughPocketBase(t *testing.T) {
 	}
 	requireCode(t, h, "POST", base, token, map[string]any{"realPersonalNumber": testActor, "testPersonalNumber": "200101010004", "role": "participant"}, 400)
 	requireCode(t, h, "DELETE", base+"/"+record.ID, token, nil, 204)
-}
-
-func requireCode(t *testing.T, h http.Handler, method, path, token string, body any, code int) {
-	t.Helper()
-	w := questionnaireRequest(h, method, path, token, body)
-	if w.Code != code {
-		t.Fatalf("%s %s: got %d, want %d: %s", method, path, w.Code, code, w.Body)
-	}
 }

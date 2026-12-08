@@ -69,3 +69,5 @@ api/app-simulation
 
 # Local application source material
 /context/
+
+test-env.txt

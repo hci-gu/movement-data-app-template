@@ -6,13 +6,7 @@ with a real BankID and the backend uses the assigned fictional identity for
 age, gender, participant progress and guardian checks. The real, unmodified
 provider result remains in encrypted evidence with a separate mapping revision.
 
-`main` retains the template's direct BankID signing implementation and under-18
-guardian rule. `test-scolios-2` ports this collection to KontoAPI authentication,
-explicit in-app consent and guardian approval, with study eligibility 10–30 and
-guardians under 15. That branch includes `deploy-simulation/` and
-`scripts/prepare-scoliosis-simulation.sh`; see its `docs/test-identities.md` for
-the ready-to-deploy scoliosis configuration. Do not replace one provider's
-authentication/consent workflow with the other when porting changes.
+The template authenticates through KontoAPI. Participants then accept in the app, and participants under 18 also need guardian approval. Test personas exercise these same steps in an isolated database.
 
 ## Set up a separate simulation backend
 
