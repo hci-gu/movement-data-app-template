@@ -33,7 +33,15 @@ func (s *Service) registerAnswerWrites(guard func(*core.RequestEvent) error) {
 			if err := e.Record.UnmarshalJSONField("answers", &answers); err != nil || answers == nil {
 				return problem(400, "invalidAnswers", "Svaren måste vara ett JSON-objekt.")
 			}
-			messages := d.Validate(answers, Gender(e.Auth.GetString("personalNumber")), s.now())
+			key := e.Auth.Id + ":" + formID + ":once"
+			existing, err = tx.FindFirstRecordByData("answers", "submissionKey", key)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if existing != nil {
+				return nil
+			}
+			messages := d.ValidateRequired(answers, Gender(e.Auth.GetString("personalNumber")), s.now())
 			if formID == questionnaires.ScoliosisID {
 				for id, message := range questionnaires.ValidateTreatment(answers, s.now()) {
 					messages[id] = message
@@ -52,14 +60,6 @@ func (s *Service) registerAnswerWrites(guard func(*core.RequestEvent) error) {
 				}
 			}
 			e.Record.Set("answers", answers)
-			key := e.Auth.Id + ":" + formID + ":once"
-			existing, err = tx.FindFirstRecordByData("answers", "submissionKey", key)
-			if err == nil {
-				return nil
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
-				return err
-			}
 			e.Record.Set("submissionKey", key)
 			if e.Record.GetDateTime("started").IsZero() {
 				e.Record.Set("started", s.now())

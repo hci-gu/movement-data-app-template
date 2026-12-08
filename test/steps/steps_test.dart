@@ -72,6 +72,11 @@ class Marker implements UploadStore {
 }
 
 void main() {
+  test('short step history is detected from sample coverage', () {
+    expect(hasShortStepHistory([]), true);
+    expect(hasShortStepHistory([sample(1), sample(30)]), true);
+    expect(hasShortStepHistory([sample(1), sample(366)]), false);
+  });
   late Reader reader;
   late Uploader gateway;
   late Marker store;
@@ -91,6 +96,18 @@ void main() {
   });
   tearDown(() {
     if (controller.mounted) controller.dispose();
+  });
+  test('short history cannot be uploaded or marked complete', () async {
+    reader.result = HealthRead(true, [
+      sample(1),
+      sample(30),
+    ], shortHistory: true);
+    await controller.restore();
+    await controller.read();
+    await controller.upload();
+    expect(gateway.uploads, 0);
+    expect(store.writes, 0);
+    expect(controller.state.shortHistory, true);
   });
   test(
     'restoring never reads health; denied, empty, and failed reads remain incomplete',

@@ -30,7 +30,7 @@ SECTIONS = [
     ),
     (
         "3", "Svara på frågorna",
-        "Checklistan leder vidare till frågor om behandling och fysisk aktivitet. Behandlingstyp och behandlingsdatum krävs för att bestämma insamlingsperioden. Övriga frågor är frivilliga. Här visas ett urval med operation som exempel; frågorna anpassas efter deltagarens behandling och uppgifter.",
+        "Checklistan leder vidare till frågor om behandling och fysisk aktivitet. Behandlingstyp och behandlingsdatum krävs för att bestämma insamlingsperioden. Alla synliga frågor ska besvaras. Här visas ett urval med operation som exempel; frågorna anpassas efter deltagarens behandling och uppgifter.",
         [
             ("home", "Din checklista"),
             ("question-scoliosis000001-scoliquestion02", "Välj behandling"),

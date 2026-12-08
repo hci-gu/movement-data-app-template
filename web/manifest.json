@@ -1,11 +1,11 @@
 {
-    "name": "Skolios och rörelse",
-    "short_name": "Skolios",
+    "name": "Scolimotion",
+    "short_name": "Scolimotion",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Generic template for Apple Health step data research uploads.",
+    "background_color": "#05413E",
+    "theme_color": "#05413E",
+    "description": "Forskningsapp för rörelsemönster före och efter skoliosbehandling.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -15,7 +15,7 @@ const SurgeryDateID = "scoliquestion03"
 const BraceDateID = "scoliquestion04"
 
 // Treatment is required to restrict Health collection to the protocol window.
-// This is a study rule, not a widget setting. Other questions remain optional.
+// This is a study rule, not a widget setting; all visible questions are required.
 func ValidateTreatment(answers map[string]any, now time.Time) map[string]string {
 	errors := map[string]string{}
 	var dateID string

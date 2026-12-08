@@ -42,10 +42,9 @@ optional role-specific identity mappings continue as before.
 
 Use `deploy/flutter-test.json` for the HTTPS test backend and follow
 [Xcode archive preparation](workflow.md#archive-in-xcode-after-a-version-bump-or-clean).
-The last backend deployed in this session was `0.0.8-scolios-test`, which already
-supports this login. The removal was not deployed by the agent. Future builds
-use `0.0.10-scolios-test`; deployment remains the owner's task. If a removal build
-was deployed separately, the restored backend must be deployed too.
+The OpenShift test backend was updated to `0.0.13-scolios-test` on 2026-12-07.
+The removal was not deployed by the agent. If a removal build is deployed
+separately, deploy a restored backend before using reviewer login.
 
 `api/test_login_test.go` exercises real database accounts, consent, answers,
 compressed upload, isolation and revocation. Flutter tests cover the public

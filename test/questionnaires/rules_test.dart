@@ -79,12 +79,12 @@ void main() {
     },
   );
   test(
-    'validation allows skipped answers and zero, rejects bad types and ranges',
+    'validation requires visible answers and accepts zero, rejects bad types and ranges',
     () {
       final d = fixtureDefinition();
       const p = ParticipantContext('u', 'female');
-      expect(validateAnswers(d, {}, p), isEmpty);
-      expect(validateAnswers(d, {qid(7): 0}, p), isEmpty);
+      expect(validateAnswers(d, {}, p), contains(qid(7)));
+      expect(validateAnswers(d, {qid(7): 0}, p), isNot(contains(qid(7))));
       for (final bad in [-1, 2.5, '2', '-', true, double.infinity]) {
         expect(validateAnswers(d, {qid(7): bad}, p), contains(qid(7)));
       }
@@ -93,7 +93,10 @@ void main() {
         contains(qid(11)),
       );
       expect(validateAnswers(d, {qid(2): 'invented'}, p), contains(qid(2)));
-      expect(validateAnswers(d, {qid(1): '2026-02'}, p), isEmpty);
+      expect(
+        validateAnswers(d, {qid(1): '2026-02'}, p),
+        isNot(contains(qid(1))),
+      );
       expect(validateAnswers(d, {qid(1): '2026-02-01'}, p), contains(qid(1)));
       const date = QuestionDefinition(
         id: 'd',

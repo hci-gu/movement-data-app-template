@@ -173,6 +173,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         // A modal's first frame can start an animation after async state loads.
         await tester.pump(const Duration(milliseconds: 400));
+        if (preview.id == 'done') {
+          await tester.pump(const Duration(milliseconds: 1600));
+        }
         expect(tester.takeException(), isNull);
         expect(
           runtime.blockedRequests,
@@ -189,6 +192,22 @@ void main() {
           expect(
             find.byWidgetPredicate(
               (w) => w is QuestionCard && w.question.id == preview.questionId,
+            ),
+            findsOneWidget,
+          );
+          if (preview.formId == 'scoliosis000001') {
+            final card = tester.widget<QuestionCard>(find.byType(QuestionCard));
+            expect(card.showIntroduction, false);
+            expect(
+              find.text('Behövs för att bestämma perioden för rörelsedata.'),
+              findsNothing,
+            );
+          }
+        }
+        if (preview.id == 'steps-short') {
+          expect(
+            find.textContaining(
+              'Inställningar > Hälsa > Datatillgång och enheter > Scolimotion > Ändra åtkomst',
             ),
             findsOneWidget,
           );
@@ -309,6 +328,9 @@ void main() {
         expect(previewKey.currentState?.error, isNull);
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
+        if (id == 'done') {
+          await tester.pump(const Duration(milliseconds: 1600));
+        }
         expect(tester.takeException(), isNull);
         var section = 0;
         await captureSections(tester, id, () async {

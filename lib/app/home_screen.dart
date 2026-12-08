@@ -89,57 +89,55 @@ class HomeScreen extends ConsumerWidget {
                   for (final entry in entries)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
-                      child: AppCard(
-                        backgroundColor: entry.completed
-                            ? AppTheme.foam
-                            : CupertinoColors.white,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  entry.completed
-                                      ? CupertinoIcons.check_mark_circled_solid
-                                      : CupertinoIcons.circle,
-                                  color: AppTheme.ocean,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
+                      child: CupertinoButton(
+                        key: ValueKey('open-questionnaire-${entry.summary.id}'),
+                        padding: EdgeInsets.zero,
+                        onPressed: entry.summary.occurrence != 'once'
+                            ? null
+                            : () async {
+                                await context.pushNamed(
+                                  'questionnaire',
+                                  pathParameters: {'id': entry.summary.id},
+                                );
+                                if (context.mounted) {
+                                  ref.invalidate(questionnaireListProvider);
+                                }
+                              },
+                        child: AppCard(
+                          backgroundColor: entry.completed
+                              ? AppTheme.foam
+                              : CupertinoColors.white,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  const Text('1.', style: AppTheme.cardTitle),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      entry.summary.name,
+                                      style: AppTheme.cardTitle,
+                                    ),
+                                  ),
+                                  Icon(
+                                    entry.completed
+                                        ? CupertinoIcons
+                                              .check_mark_circled_solid
+                                        : CupertinoIcons.chevron_right,
+                                    color: AppTheme.ocean,
+                                  ),
+                                ],
+                              ),
+                              if (entry.summary.occurrence != 'once')
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 12),
                                   child: Text(
-                                    entry.summary.name,
-                                    style: AppTheme.cardTitle,
+                                    'Formuläret kan inte visas i appen. Kontakta forskargruppen.',
                                   ),
                                 ),
-                              ],
-                            ),
-                            if (entry.summary.occurrence != 'once')
-                              const Padding(
-                                padding: EdgeInsets.only(top: 12),
-                                child: Text(
-                                  'Formuläret kan inte visas i appen. Kontakta forskargruppen.',
-                                ),
-                              )
-                            else ...[
-                              const SizedBox(height: 16),
-                              CupertinoButton(
-                                onPressed: () async {
-                                  await context.pushNamed(
-                                    'questionnaire',
-                                    pathParameters: {'id': entry.summary.id},
-                                  );
-                                  if (context.mounted) {
-                                    ref.invalidate(questionnaireListProvider);
-                                  }
-                                },
-                                child: Text(
-                                  entry.completed
-                                      ? 'Visa sparade svar'
-                                      : 'Svara på frågor',
-                                ),
-                              ),
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -147,7 +145,42 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const StepUploadCard(),
+            CupertinoButton(
+              key: const ValueKey('show-step-upload'),
+              padding: EdgeInsets.zero,
+              onPressed: () => showAppSheet(
+                context,
+                const ParticipantSheet(child: StepUploadSheet()),
+              ),
+              child: AppCard(
+                backgroundColor: state.stepsCompleted
+                    ? AppTheme.foam
+                    : CupertinoColors.white,
+                child: Row(
+                  children: [
+                    Text(
+                      state.questionnaires.asData?.value.isEmpty == true
+                          ? '1.'
+                          : '2.',
+                      style: AppTheme.cardTitle,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Dela rörelsedata',
+                        style: AppTheme.cardTitle,
+                      ),
+                    ),
+                    Icon(
+                      state.stepsCompleted
+                          ? CupertinoIcons.check_mark_circled_solid
+                          : CupertinoIcons.chevron_right,
+                      color: AppTheme.ocean,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
           const SizedBox(height: 28),
           CupertinoButton.filled(

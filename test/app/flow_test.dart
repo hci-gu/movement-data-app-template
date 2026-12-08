@@ -149,6 +149,15 @@ Future<void> tap(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openQuestionnaire(WidgetTester tester) async {
+  final finder = find.byKey(
+    const ValueKey('open-questionnaire-testfrm00000001'),
+  );
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() async {
     if (!const bool.fromEnvironment('SAVE_REVIEW_PREVIEWS')) return;
@@ -311,17 +320,21 @@ void main() {
         await h.preview(tester, 'home');
         expect(h.reader.reads, 0);
         Future<void> upload() async {
+          await tester.tap(find.byKey(const ValueKey('show-step-upload')));
+          await tester.pumpAndSettle();
           await tap(tester, 'Hämta rörelsedata');
           await tap(tester, 'Skicka rörelsedata');
+          await tap(tester, 'Stäng');
         }
 
         Future<void> questionnaire() async {
-          await tap(tester, 'Svara på frågor');
+          await openQuestionnaire(tester);
           await h.preview(tester, 'questionnaire');
           await tester.enterText(
             find.byType(CupertinoTextField),
             'Saved answer',
           );
+          await tester.pump();
           await tap(tester, 'Skicka in svar');
           expect(find.text('Din checklista'), findsOneWidget);
         }
@@ -342,7 +355,7 @@ void main() {
         expect(find.text('Allt är inskickat'), findsOneWidget);
         await h.preview(tester, 'done');
         await tap(tester, 'Visa checklistan');
-        await tap(tester, 'Visa sparade svar');
+        await openQuestionnaire(tester);
         expect(
           tester
               .widget<CupertinoTextField>(find.byType(CupertinoTextField))
@@ -413,6 +426,27 @@ void main() {
     },
   );
   testWidgets(
+    'limited step history requires a choice before upload',
+    (tester) async {
+      final h = Harness();
+      h.sessions.value = grant();
+      final samples = h.reader.result.samples;
+      h.reader.result = HealthRead(true, samples, limitedAccess: true);
+      await h.mount(tester);
+      await tester.tap(find.byKey(const ValueKey('show-step-upload')));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Hämta rörelsedata');
+      await tap(tester, 'Skicka rörelsedata');
+      expect(find.text('Begränsad steghistorik'), findsOneWidget);
+      await tap(tester, 'Avbryt');
+      expect(h.container.read(stepsProvider).completed, false);
+      await tap(tester, 'Skicka rörelsedata');
+      await tap(tester, 'Skicka tillgänglig data');
+      expect(h.container.read(stepsProvider).completed, true);
+      await h.close(tester);
+    },
+  );
+  testWidgets(
     'denied, empty and failed uploads leave questionnaires accessible',
     (tester) async {
       final h = Harness();
@@ -423,14 +457,14 @@ void main() {
       await steps.read();
       await tester.pumpAndSettle();
       expect(h.container.read(homeStateProvider).canFinish, false);
-      await tap(tester, 'Svara på frågor');
+      await openQuestionnaire(tester);
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
       await tester.pumpAndSettle();
       h.reader.result = const HealthRead(true, []);
       await steps.read();
       await tester.pumpAndSettle();
       expect(h.container.read(homeStateProvider).canFinish, false);
-      await tap(tester, 'Svara på frågor');
+      await openQuestionnaire(tester);
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
       await tester.pumpAndSettle();
       h.reader.result = Reader().result;
@@ -439,7 +473,7 @@ void main() {
       await steps.upload();
       await tester.pumpAndSettle();
       expect(h.container.read(homeStateProvider).canFinish, false);
-      await tap(tester, 'Svara på frågor');
+      await openQuestionnaire(tester);
       expect(find.text('Your answer'), findsOneWidget);
       await h.close(tester);
     },

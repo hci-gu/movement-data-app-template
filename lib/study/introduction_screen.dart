@@ -24,7 +24,7 @@ class IntroductionScreen extends StatelessWidget {
               child: Image.asset(
                 'assets/icon/app-icon-1024.png',
                 fit: BoxFit.contain,
-                semanticLabel: 'Skolios och rörelse',
+                semanticLabel: 'Scolimotion',
               ),
             ),
           ),

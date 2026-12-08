@@ -1,7 +1,7 @@
 name: research_steps_template
-description: "Skolios och rörelse – studie av rörelsemönster före och efter skoliosbehandling."
+description: "Scolimotion - studie av rörelsemönster före och efter skoliosbehandling."
 publish_to: 'none'
-version: 1.1.1+6
+version: 1.2.0+7
 
 environment:
   sdk: ^3.8.1

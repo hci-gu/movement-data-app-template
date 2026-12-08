@@ -238,6 +238,26 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
         : visibleQuestions(definition, state.answers, participant);
     reconcile(visible);
     final readOnly = state.response != null;
+    final draftErrors = <String, String>{};
+    var hasUnanswered = false;
+    if (!readOnly) {
+      for (final question in visible) {
+        final value = state.answers[question.id];
+        if (isUnanswered(value)) hasUnanswered = true;
+        final error = isUnanswered(value)
+            ? 'Svara på frågan.'
+            : validateValue(question, value, controller.now());
+        if (error != null) draftErrors[question.id] = error;
+      }
+    }
+    final submitFeedback =
+        readOnly || index < visible.length - 1 || state.submitting
+        ? null
+        : hasUnanswered
+        ? 'Det finns obesvarade frågor.'
+        : draftErrors.isNotEmpty
+        ? 'Kontrollera de markerade svaren.'
+        : null;
     final content = PopScope(
       canPop: allowPop || (!state.dirty && !state.submitting),
       onPopInvokedWithResult: (didPop, _) {
@@ -294,6 +314,32 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                       ),
                     ),
                   ),
+                  if (!readOnly && visible.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Semantics(
+                        label: 'Besvarade frågor',
+                        value:
+                            '${visible.length - draftErrors.length} av ${visible.length}',
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: SizedBox(
+                            height: 6,
+                            width: double.infinity,
+                            child: ColoredBox(
+                              color: AppTheme.foam,
+                              child: FractionallySizedBox(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor:
+                                    (visible.length - draftErrors.length) /
+                                    visible.length,
+                                child: const ColoredBox(color: AppTheme.ocean),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: visible.isEmpty
                         ? Center(
@@ -340,10 +386,21 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                                   description: i == 0
                                       ? definition.summary.description
                                       : '',
+                                  submitFeedback: i == visible.length - 1
+                                      ? submitFeedback
+                                      : null,
                                   readOnly: readOnly,
                                   question: q,
+                                  number: i + 1,
+                                  showIntroduction:
+                                      widget.questionnaireId !=
+                                      scoliosisQuestionnaireId,
                                   value: state.answers[q.id],
-                                  error: state.errors[q.id],
+                                  error:
+                                      state.errors[q.id] ??
+                                      (isUnanswered(state.answers[q.id])
+                                          ? null
+                                          : draftErrors[q.id]),
                                   onChanged: (value) => answer(q, value),
                                 );
                               },
@@ -384,7 +441,9 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
                                 ? () => move(index + 1)
                                 : readOnly
                                 ? home
-                                : submit,
+                                : draftErrors.isEmpty
+                                ? submit
+                                : null,
                             child: state.submitting
                                 ? const CupertinoActivityIndicator()
                                 : Text(
@@ -411,18 +470,23 @@ class _QuestionnairePagesState extends ConsumerState<_QuestionnairePages>
 /// turns one page. Short content is centered in the available page height.
 class _QuestionPage extends StatefulWidget {
   final QuestionDefinition question;
+  final int number;
+  final bool showIntroduction;
   final Object? value;
   final String description;
-  final String? error;
+  final String? error, submitFeedback;
   final bool active, readOnly, revealError;
   final ValueChanged<Object?> onChanged;
   final ValueChanged<int> onBoundary;
   const _QuestionPage({
     super.key,
     required this.question,
+    required this.number,
+    required this.showIntroduction,
     required this.value,
     required this.description,
     required this.error,
+    required this.submitFeedback,
     required this.active,
     required this.readOnly,
     required this.revealError,
@@ -514,17 +578,26 @@ class _QuestionPageState extends State<_QuestionPage> {
                   QuestionnaireRichText(widget.description),
                   const SizedBox(height: 16),
                 ],
-                Text(
-                  widget.readOnly
-                      ? 'Dina sparade svar'
-                      : isTreatmentQuestion(widget.question.id)
-                      ? 'Behövs för att bestämma perioden för rörelsedata.'
-                      : 'Du kan hoppa över den här frågan.',
-                  style: AppTheme.bodyMuted,
-                ),
-                const SizedBox(height: 16),
+                if (widget.submitFeedback != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      widget.submitFeedback!,
+                      style: AppTheme.body.copyWith(
+                        color: CupertinoColors.systemRed,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (widget.readOnly) ...[
+                  const Text('Dina sparade svar', style: AppTheme.bodyMuted),
+                  const SizedBox(height: 16),
+                ],
                 QuestionCard(
                   question: widget.question,
+                  number: widget.number,
+                  showIntroduction: widget.showIntroduction,
                   error: widget.error,
                   child: KeyedSubtree(
                     key: inputKey,

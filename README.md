@@ -1,4 +1,4 @@
-# Skolios och rörelse
+# Scolimotion
 
 Flutter iOS research app and Go/PocketBase backend for the scoliosis study in
 `context/`. Read [study sources, local setup and release conditions](docs/scoliosis-study.md)

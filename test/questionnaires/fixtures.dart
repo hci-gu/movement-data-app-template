@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:research_steps_template/questionnaires/models.dart';
 import 'package:research_steps_template/questionnaires/gateway.dart';
+import 'package:research_steps_template/questionnaires/controller.dart';
 
 Map<String, dynamic> fixtureJson() {
   final records =
@@ -35,6 +36,19 @@ Map<String, dynamic> fixtureJson() {
 QuestionnaireDefinition fixtureDefinition() =>
     QuestionnaireDefinition.fromJson(fixtureJson());
 String qid(int i) => 'testqst${i.toString().padLeft(8, '0')}';
+
+void answerFixture(QuestionnaireController controller, {String branch = 'a'}) {
+  controller.setAnswer(qid(1), '2024-06');
+  controller.setAnswer(qid(2), 'branch_$branch');
+  controller.setAnswer(qid(branch == 'a' ? 3 : 4), '2024-06-15');
+  controller.setAnswer(qid(branch == 'a' ? 5 : 6), 0);
+  controller.setAnswer(qid(7), 0);
+  controller.setAnswer(qid(8), 'value_1');
+  if (branch == 'b' || branch == 'c') {
+    controller.setAnswer(qid(branch == 'b' ? 9 : 11), 7);
+    controller.setAnswer(qid(branch == 'b' ? 10 : 12), 24);
+  }
+}
 
 class FakeQuestionnaireGateway implements QuestionnaireGateway {
   QuestionnaireDefinition definition = fixtureDefinition();

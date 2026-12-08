@@ -17,7 +17,7 @@ import (
 
 func registerDataRoutes(app core.App, r *router.Router[*core.RequestEvent], requireSession, requireConsent func(*core.RequestEvent) error) {
 	r.GET("/test", func(c *core.RequestEvent) error {
-		return c.String(http.StatusOK, "Skolios och rörelse API is running")
+		return c.String(http.StatusOK, "Scolimotion API is running")
 	})
 
 	r.POST("/data", func(c *core.RequestEvent) error {

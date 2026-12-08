@@ -1,4 +1,4 @@
-# Skolios och rörelse
+# Scolimotion
 
 > KontoAPI authenticates identity; consent is then explicitly accepted in the app or guardian browser. BankID does not sign the study text. Historical verification below concerns the former direct-BankID implementation.
 
@@ -32,15 +32,17 @@ Owner decisions in this session, 2026-10-26:
   8's conflicting `walking_steadiness` entry is excluded; walking/running distance
   is included.
 - Require treatment type and the matching treatment date before submitting the
-  questionnaire. Other questions remain optional. Matching client/server study
-  rules implement this outside widget settings.
+  questionnaire. As subsequently directed by the owner, all visible questions
+  must be answered; hidden branches do not require answers. Matching client and
+  server rules enforce this outside widget settings.
 
 Recruitment counts differ between the application (200, with a 20-person pilot)
 and DOCX (30 per treatment group). They are not app eligibility quotas or
 participant-facing promises. The research team must settle recruitment planning.
-No numeric bounds were supplied for exercise frequency or brace adherence, so
-the seed adds units without invented ranges. These inputs use the template's
-integer control; accepting fractional answers would require an agreed revision.
+The four exercise-frequency questions use the five response categories supplied
+by the owner. Brace days and nights per week use choices 0–7, and brace hours
+are whole numbers from 0 to 24. New choice answers are strings; historical
+numeric answers remain unchanged and display in saved responses.
 
 ## Implemented collection and authorization
 
@@ -77,6 +79,10 @@ Empty or denied reads and partial uploads never mark completion. Completion uses
 `<API>:scoliosis-movement-v1:<participant>:completedAt`, so historical step-only
 completion cannot satisfy this six-measure task. Retrying begins at chunk zero.
 Questionnaire access remains independent of Health availability.
+The app also blocks sharing when the returned step samples span less than 365
+days, and explains how to check access. Sample dates indicate available data,
+not whether Health access is limited or whether coverage is continuous. This
+client-side check is not an independent server guarantee of completeness.
 
 ## Local backend
 
@@ -178,20 +184,11 @@ not retested; no signed archive or backend deployment was performed.
 
 ## Artwork
 
-Generated with the built-in image-generation tool. Original:
-`assets/icon/source.png`; normalized master: `assets/icon/app-icon-1024.png`.
-All 19 Xcode slots and Android/web icons use the new artwork.
-
-Prompt: “Use case: logo-brand. Asset type: final iOS app icon, square 1024x1024
-or larger, for a Swedish clinical research app studying movement before and after
-scoliosis treatment. Create a refined abstract walking figure with a gentle
-curved spine motif, formed from soft sculptural ivory and mint shapes on a solid
-deep petroleum teal background. Simple balanced iconic silhouette, warm and
-reassuring but not childish, subtle dimensional shading, very legible at 40
-pixels. Centered generous margins, opaque full-bleed square canvas with square
-corners, no text, no lettering, no numbers, no institutional logos, no medical
-cross, no border, no mockup. This is research branding, no claims of treatment
-or recovery.”
+The owner supplied the current Scolimotion icon: a stylized spine on a dark teal
+background. The original is `assets/icon/source.png`; the normalized master is
+`assets/icon/app-icon-1024.png`. All 19 Xcode slots and Android/web icons use
+this artwork. The app's primary color is `#05413E`, sampled from the icon's
+background.
 
 ## Conditions before participant use
 

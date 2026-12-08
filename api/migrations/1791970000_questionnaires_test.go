@@ -15,7 +15,7 @@ func TestStudyMigrationsSeedOnlyDefinitions(t *testing.T) {
 	if err := app.RunAllMigrations(); err != nil {
 		t.Fatal(err)
 	}
-	for collection, count := range map[string]int{"questionnaires": 1, "questions": 13, "questionOptions": 2, "answers": 0} {
+	for collection, count := range map[string]int{"questionnaires": 1, "questions": 13, "questionOptions": 4, "answers": 0} {
 		records, err := app.FindRecordsByFilter(collection, "", "", 0, 0)
 		if err != nil {
 			t.Fatal(err)

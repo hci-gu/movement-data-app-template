@@ -38,10 +38,10 @@ OpenShift login. The API pod needs outbound access to ADFS and KontoAPI.
 
 ```sh
 docker buildx build --platform linux/amd64 --load \
-  --tag registry.k8s.gu.se/appademin/movement-api:0.0.10-scolios-test api
+  --tag registry.k8s.gu.se/appademin/movement-api:0.0.13-scolios-test api
 oc whoami -t | docker login registry.k8s.gu.se \
   --username "$(oc whoami)" --password-stdin
-docker push registry.k8s.gu.se/appademin/movement-api:0.0.10-scolios-test
+docker push registry.k8s.gu.se/appademin/movement-api:0.0.13-scolios-test
 
 mkdir -p build
 kubectl kustomize deploy > build/kontoapi-test-manifest.yaml
@@ -55,6 +55,25 @@ Both image references in `deploy/api.yaml` must use the same new tag.
 Use modern `kubectl` to render; the old local `oc` cannot render the ConfigMap
 `envs` generator. The deployment retains its HTTPS route, probes, restricted
 container permissions and Recreate strategy.
+
+On 2026-12-07, `0.0.11-scolios-test` was deployed to this target. Rollout,
+HTTPS health and anonymous access checks passed; the consent init reused the
+current version, and the KontoAPI diagnostic reached pending status. A
+synthetic reviewer account accepted test consent and confirmed the days/nights
+questions expose choices 0–7. No answers or Health data were submitted.
+
+Later on 2026-12-07, at the owner's request, the test database's participants,
+participant evidence, answers, upload records and raw uploads, and identity
+mappings were purged. The API was restarted and verified healthy with zero
+participant records. The one superuser, one consent text and the questionnaire
+with its 13 questions and three option sets remained. Test identity overrides
+must be recreated before they can be used again.
+
+Subsequently, `0.0.12-scolios-test` was deployed with the training-frequency
+choices and 0–24 brace-hour bounds. The four live choice definitions and both
+hour settings were inspected after the rollout; the API health check passed.
+The branding update was deployed as `0.0.13-scolios-test`; health and the
+Scolimotion API status endpoint were verified after rollout.
 
 ## Verify before using the phone
 

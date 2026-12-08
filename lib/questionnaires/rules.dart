@@ -1,7 +1,8 @@
 import 'models.dart';
 import 'scoliosis.dart';
 
-bool isUnanswered(Object? value) => value == null || value == '';
+bool isUnanswered(Object? value) =>
+    value == null || (value is String && value.trim().isEmpty);
 
 void checkDefinition(QuestionnaireDefinition definition) {
   final byId = {for (final q in definition.questions) q.id: q};
@@ -154,7 +155,9 @@ Map<String, String> validateAnswers(
 }) {
   final errors = <String, String>{};
   for (final q in visibleQuestions(definition, answers, participant)) {
-    final error = validateValue(q, answers[q.id], now ?? DateTime.now());
+    final error = isUnanswered(answers[q.id])
+        ? 'Svara på frågan.'
+        : validateValue(q, answers[q.id], now ?? DateTime.now());
     if (error != null) errors[q.id] = error;
   }
   if (definition.summary.id == scoliosisQuestionnaireId) {

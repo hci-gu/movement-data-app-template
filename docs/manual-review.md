@@ -1,5 +1,13 @@
 # Manual review of the restructured app
 
+For movement sharing, check the limited step-history notice on an iPhone using
+an iOS 27 SDK build. Confirm that cancelling does not upload, that access can be
+changed and checked again, and that accepting shares available six-measure data
+when the minimum history check passes. Older SDK builds cannot detect limited step history; no notice does not
+establish full Health access.
+Also grant only 30 days of history: verify the insufficient-history message is
+visible immediately and upload is blocked, then expand access and check again.
+
 Follow [optional test identities](test-identities.md). Test normal unmapped login,
 a mapped child inviting an unmapped real guardian, an optional mapped guardian,
 and two approvals combining both. Verify wrong-identity rejection, mapping edits

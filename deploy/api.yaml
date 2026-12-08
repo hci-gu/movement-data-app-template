@@ -28,7 +28,7 @@ spec:
                       name: movement-test-consent
             initContainers:
                 - name: publish-test-consent
-                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.10-scolios-test'
+                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.13-scolios-test'
                   imagePullPolicy: Always
                   command: [/pb/app]
                   args:
@@ -54,7 +54,7 @@ spec:
                           drop: [ALL]
             containers:
                 - name: movement-api
-                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.10-scolios-test'
+                  image: 'registry.k8s.gu.se/appademin/movement-api:0.0.13-scolios-test'
                   imagePullPolicy: Always
                   # Retain the existing database and its original evidence keyring.
                   command: [/pb/app]

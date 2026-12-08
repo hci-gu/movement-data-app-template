@@ -45,7 +45,7 @@ func TestScoliosisSubmissionAndMovementWindow(t *testing.T) {
 	if w := questionnaireRequest(handler, "GET", "/api/movement/window", token, nil); w.Code != 409 {
 		t.Fatalf("window without treatment: %d", w.Code)
 	}
-	answers := map[string]any{questionnaires.TreatmentID: "surgery", questionnaires.SurgeryDateID: "2025-01-15"}
+	answers := map[string]any{questionnaires.TreatmentID: "surgery", questionnaires.SurgeryDateID: "2025-01-15", "scoliquestion01": "2018-01", "scoliquestion05": "rarely", "scoliquestion06": "rarely", "scoliquestion09": "under_1h"}
 	w := questionnaireRequest(handler, "POST", path, token, map[string]any{"user": user.Id, "questionnaire": questionnaires.ScoliosisID, "answers": answers})
 	if w.Code != 200 {
 		t.Fatalf("valid response: %d %s", w.Code, w.Body.String())
@@ -61,6 +61,41 @@ func TestScoliosisSubmissionAndMovementWindow(t *testing.T) {
 	_, unsigned := questionnaireUser(t, app, "200501010022", false)
 	if w := questionnaireRequest(handler, "GET", "/api/movement/window", unsigned, nil); w.Code != 403 {
 		t.Fatalf("window without consent: %d", w.Code)
+	}
+}
+
+func TestWeeklyChoiceAndLegacyRetry(t *testing.T) {
+	app, _, handler := questionnaireApp(t)
+	user, token := questionnaireUser(t, app, "200501010020", true)
+	path := "/api/collections/answers/records"
+	answers := map[string]any{
+		"scoliquestion01": "2018-01", questionnaires.TreatmentID: "full_time",
+		questionnaires.BraceDateID: "2025-01-15", "scoliquestion07": "rarely",
+		"scoliquestion08": "rarely", "scoliquestion09": "under_1h",
+		"scoliquestion10": "8", "scoliquestion11": 12,
+	}
+	request := func() int {
+		return questionnaireRequest(handler, "POST", path, token, map[string]any{"user": user.Id, "questionnaire": questionnaires.ScoliosisID, "answers": answers}).Code
+	}
+	if got := request(); got != 400 {
+		t.Fatalf("out of range accepted: %d", got)
+	}
+	answers["scoliquestion10"] = "7"
+	answers["scoliquestion11"] = 25
+	if got := request(); got != 400 {
+		t.Fatalf("hours above 24 accepted: %d", got)
+	}
+	answers["scoliquestion11"] = -1
+	if got := request(); got != 400 {
+		t.Fatalf("negative hours accepted: %d", got)
+	}
+	answers["scoliquestion11"] = 24
+	if got := request(); got != 200 {
+		t.Fatalf("valid choice rejected: %d", got)
+	}
+	answers["scoliquestion10"] = 7 // Retry from an older client using numeric answers.
+	if got := request(); got != 200 {
+		t.Fatalf("legacy retry rejected: %d", got)
 	}
 }
 

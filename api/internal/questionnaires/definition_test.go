@@ -5,6 +5,24 @@ import (
 	"time"
 )
 
+func TestRequiredVisibleAnswers(t *testing.T) {
+	d := Definition{Questions: []Question{
+		{ID: "parent", Type: "integer"},
+		{ID: "follow", Type: "text", Dependency: "parent", DependencyValue: float64(1)},
+		{ID: "female", Type: "text", Audience: "female"},
+	}}
+	for _, blank := range []any{nil, "", " \t\u00a0\ufeff"} {
+		got := d.ValidateRequired(map[string]any{"parent": float64(0), "female": blank}, "female", time.Now())
+		if len(got) != 1 || got["female"] == "" {
+			t.Fatalf("missing answer: %v", got)
+		}
+	}
+	got := d.ValidateRequired(map[string]any{"parent": float64(1)}, "male", time.Now())
+	if len(got) != 1 || got["follow"] == "" {
+		t.Fatalf("visible branch: %v", got)
+	}
+}
+
 func TestAudienceChainAndConfiguration(t *testing.T) {
 	d := Definition{Questions: []Question{{ID: "a", Type: "text", Audience: "female"}, {ID: "b", Type: "text", Dependency: "a", DependencyValue: "yes"}, {ID: "c", Type: "text", Dependency: "b", DependencyValue: "yes"}}}
 	if err := d.Check(); err != nil {

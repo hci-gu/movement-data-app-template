@@ -19,12 +19,29 @@ final openHealthSettingsProvider = Provider<Future<bool> Function()>(
 
 final healthSourceNameProvider = Provider<String>((ref) => healthSourceName);
 
+class StepUploadSheet extends StatelessWidget {
+  const StepUploadSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) => AppScaffold(
+    title: 'Dela rörelsedata',
+    leading: CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: () => Navigator.pop(context),
+      child: const Text('Stäng'),
+    ),
+    child: const AppScrollBody(children: [StepUploadCard()]),
+  );
+}
+
 class StepUploadCard extends ConsumerWidget {
   const StepUploadCard({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(stepsProvider);
     final controller = ref.read(stepsProvider.notifier);
+    final dates = state.samples.expand((p) => [p.dateFrom, p.dateTo]).toList()
+      ..sort();
     final forms = ref.watch(questionnaireListProvider);
     final treatmentReady =
         forms.asData?.value.any(
@@ -32,100 +49,141 @@ class StepUploadCard extends ConsumerWidget {
               entry.summary.id == scoliosisQuestionnaireId && entry.completed,
         ) ==
         true;
-    return AppCard(
-      backgroundColor: state.completed ? AppTheme.foam : CupertinoColors.white,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                state.completed
-                    ? CupertinoIcons.check_mark_circled_solid
-                    : CupertinoIcons.circle,
-                color: AppTheme.ocean,
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text('Dela rörelsedata', style: AppTheme.cardTitle),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!state.completed &&
+            state.phase == StepsPhase.idle &&
+            !treatmentReady)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Svara först på frågorna om behandling och behandlingsdatum. De bestämmer vilken period som hämtas.',
+              style: AppTheme.body,
+            ),
           ),
-          const SizedBox(height: 12),
-          if (!state.completed &&
-              state.phase == StepsPhase.idle &&
-              !treatmentReady)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Svara först på frågorna om behandling och behandlingsdatum. De bestämmer vilken period som hämtas.',
+        if (state.completed)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Inskickad ${formatDateTime(state.completedAt)}',
                 style: AppTheme.body,
               ),
-            ),
-          if (state.completed)
+              if (dates.isNotEmpty)
+                Text(
+                  '${formatInteger(state.samples.length)} mätningar · ${formatDateRange(dates.first, dates.last)}',
+                  style: AppTheme.bodyMuted,
+                ),
+            ],
+          )
+        else if (state.busy)
+          Row(
+            children: [
+              const CupertinoActivityIndicator(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(switch (state.phase) {
+                  StepsPhase.reading => 'Hämtar rörelsedata…',
+                  StepsPhase.uploading =>
+                    'Skickar ${(state.progress * 100).round()} %…',
+                  _ => 'Kontrollerar inskickad data…',
+                }, style: AppTheme.body),
+              ),
+            ],
+          )
+        else ...[
+          Text(switch (state.phase) {
+            StepsPhase.denied =>
+              'Åtkomst kunde inte ges. Kontrollera behörigheterna i Apple Hälsa och försök igen.',
+            StepsPhase.empty =>
+              'Inga mätningar hittades för studieperioden. Kontrollera data och behörigheter i Apple Hälsa och försök igen.',
+            StepsPhase.ready when state.shortHistory =>
+              '${formatInteger(state.samples.length)} mätningar hittades.',
+            StepsPhase.ready =>
+              '${formatInteger(state.samples.length)} mätningar är klara att granska och skicka.',
+            _ =>
+              state.error ??
+                  'Hämta dina sex rörelsemått från ${ref.watch(healthSourceNameProvider)}. Du kan granska mätningarna innan du skickar dem.',
+          }, style: AppTheme.body),
+          if (state.phase == StepsPhase.ready && dates.isNotEmpty)
             Text(
-              'Inskickad ${formatDateTime(state.completedAt)}',
-              style: AppTheme.body,
-            )
-          else if (state.busy)
-            Row(
-              children: [
-                const CupertinoActivityIndicator(),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(switch (state.phase) {
-                    StepsPhase.reading => 'Hämtar rörelsedata…',
-                    StepsPhase.uploading =>
-                      'Skickar ${(state.progress * 100).round()} %…',
-                    _ => 'Kontrollerar inskickad data…',
-                  }, style: AppTheme.body),
-                ),
-              ],
-            )
-          else ...[
-            Text(switch (state.phase) {
-              StepsPhase.denied =>
-                'Åtkomst kunde inte ges. Kontrollera behörigheterna i Apple Hälsa och försök igen.',
-              StepsPhase.empty =>
-                'Inga mätningar hittades för studieperioden. Kontrollera data och behörigheter i Apple Hälsa och försök igen.',
-              StepsPhase.ready =>
-                '${formatInteger(state.samples.length)} mätningar är klara att granska och skicka.',
-              _ =>
-                state.error ??
-                    'Hämta dina sex rörelsemått från ${ref.watch(healthSourceNameProvider)}. Du kan granska mätningarna innan du skickar dem.',
-            }, style: AppTheme.body),
+              formatDateRange(dates.first, dates.last),
+              style: AppTheme.bodyMuted,
+            ),
+          if (state.shortHistory) ...[
             const SizedBox(height: 16),
-            if (state.samples.isNotEmpty)
-              CupertinoButton.filled(
-                onPressed: controller.upload,
-                child: const Text('Skicka rörelsedata'),
-              )
-            else
-              CupertinoButton.filled(
-                onPressed: controller.read,
-                child: Text(
-                  state.phase == StepsPhase.idle
-                      ? 'Hämta rörelsedata'
-                      : 'Försök igen',
-                ),
-              ),
-            if (state.phase == StepsPhase.denied)
-              CupertinoButton(
-                onPressed: ref.watch(openHealthSettingsProvider),
-                child: const Text('Öppna inställningar'),
-              ),
+            const Text(
+              'Den tillgängliga stegdatan omfattar mindre än ett år. Studien behöver minst ett års steghistorik. Öppna Inställningar > Hälsa > Datatillgång och enheter > Scolimotion > Ändra åtkomst. Välj en längre period för stegdata. Återvänd hit och välj Kontrollera igen. Om äldre mätningar saknas kan du kontakta forskargruppen.',
+              style: AppTheme.body,
+            ),
           ],
-          if (state.samples.isNotEmpty && !state.busy)
-            CupertinoButton(
-              key: const ValueKey('show-step-details'),
-              onPressed: () => showAppSheet(
-                context,
-                ParticipantSheet(child: _StepDetails(state)),
+          const SizedBox(height: 16),
+          if (state.samples.isNotEmpty && !state.shortHistory)
+            CupertinoButton.filled(
+              key: const ValueKey('step-upload-action'),
+              onPressed: () async {
+                if (state.limitedAccess) {
+                  final share = await showCupertinoDialog<bool>(
+                    context: context,
+                    builder: (context) => CupertinoAlertDialog(
+                      title: const Text('Begränsad steghistorik'),
+                      content: const Text(
+                        'Apple Hälsa delar en begränsad period av din steghistorik. För att ändra den, öppna Inställningar > Hälsa > Datatillgång och enheter > Scolimotion > Ändra åtkomst. Återvänd hit och välj Kontrollera igen efter ändringen. Du kan också skicka den tillgängliga datan.',
+                      ),
+                      actions: [
+                        CupertinoDialogAction(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('Avbryt'),
+                        ),
+                        CupertinoDialogAction(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('Skicka tillgänglig data'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (share != true) return;
+                }
+                await controller.upload();
+              },
+              child: const Text('Skicka rörelsedata'),
+            )
+          else if (state.samples.isEmpty)
+            CupertinoButton.filled(
+              onPressed: controller.read,
+              child: Text(
+                state.phase == StepsPhase.idle
+                    ? 'Hämta rörelsedata'
+                    : 'Försök igen',
               ),
-              child: const Text('Granska rörelsedata'),
+            ),
+          if (state.shortHistory && state.samples.isNotEmpty)
+            CupertinoButton.filled(
+              onPressed: controller.read,
+              child: const Text('Kontrollera igen'),
+            )
+          else if (state.limitedAccess && state.samples.isNotEmpty)
+            CupertinoButton(
+              onPressed: controller.read,
+              child: const Text('Kontrollera igen'),
+            ),
+          if (state.phase == StepsPhase.denied)
+            CupertinoButton(
+              onPressed: ref.watch(openHealthSettingsProvider),
+              child: const Text('Öppna inställningar'),
             ),
         ],
-      ),
+        if (state.samples.isNotEmpty && !state.busy)
+          CupertinoButton(
+            key: const ValueKey('show-step-details'),
+            onPressed: () => showAppSheet(
+              context,
+              ParticipantSheet(child: _StepDetails(state)),
+            ),
+            child: const Text('Granska rörelsedata'),
+          ),
+      ],
     );
   }
 }

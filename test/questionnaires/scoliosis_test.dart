@@ -11,6 +11,48 @@ void main() {
   final now = DateTime(2026, 10, 26);
   const female = ParticipantContext('participant', 'female');
   const male = ParticipantContext('participant', 'male');
+  test('training choices and brace hours match the study requirements', () {
+    for (final id in [
+      'scoliquestion05',
+      'scoliquestion06',
+      'scoliquestion07',
+      'scoliquestion08',
+    ]) {
+      final question = form.questions.singleWhere((q) => q.id == id);
+      expect(question.type, QuestionType.singleChoice);
+      expect(question.options.map((o) => o.label), [
+        'Aldrig / sällan',
+        '1 gång i veckan',
+        '2–3 gånger i veckan',
+        '4–5 gånger i veckan',
+        '6 eller fler gånger i veckan',
+      ]);
+    }
+    for (final id in ['scoliquestion11', 'scoliquestion13']) {
+      final question = form.questions.singleWhere((q) => q.id == id);
+      expect(validateValue(question, 0, now), isNull);
+      expect(validateValue(question, 24, now), isNull);
+      expect(validateValue(question, -1, now), isNotNull);
+      expect(validateValue(question, 25, now), isNotNull);
+    }
+  });
+  test(
+    'weekly brace questions offer exactly the choices zero through seven',
+    () {
+      for (final id in ['scoliquestion10', 'scoliquestion12']) {
+        final question = form.questions.singleWhere((q) => q.id == id);
+        expect(question.type, QuestionType.singleChoice);
+        expect(
+          question.options.map((o) => o.value),
+          List.generate(8, (i) => '$i'),
+        );
+        expect(validateValue(question, '0', now), isNull);
+        expect(validateValue(question, '7', now), isNull);
+        expect(validateValue(question, '8', now), isNotNull);
+        expect(validateValue(question, 0, now), isNotNull);
+      }
+    },
+  );
   test('all treatment branches preserve the supplied instrument', () {
     expect(form.questions.length, 13);
     for (final treatment in ['surgery', 'full_time', 'night']) {
@@ -20,6 +62,24 @@ void main() {
       final answers = <String, Object?>{
         treatmentQuestionId: treatment,
         dateKey: '2025-04-15',
+        'scoliquestion01': '2018-01',
+        'scoliquestion09': 'under_1h',
+        if (treatment == 'surgery') ...{
+          'scoliquestion05': 'rarely',
+          'scoliquestion06': 'rarely',
+        },
+        if (treatment != 'surgery') ...{
+          'scoliquestion07': 'rarely',
+          'scoliquestion08': 'rarely',
+        },
+        if (treatment == 'full_time') ...{
+          'scoliquestion10': '0',
+          'scoliquestion11': 0,
+        },
+        if (treatment == 'night') ...{
+          'scoliquestion12': '0',
+          'scoliquestion13': 0,
+        },
       };
       expect(validateAnswers(form, answers, female, now: now), isEmpty);
       final ids = visibleQuestions(
@@ -39,7 +99,7 @@ void main() {
     }
   });
   test(
-    'type and matching date required while all other answers may be skipped',
+    'all visible questions are required, including the matching treatment date',
     () {
       expect(
         validateAnswers(form, {}, female, now: now).keys,

@@ -54,10 +54,14 @@ class QuestionCard extends StatelessWidget {
   final QuestionDefinition question;
   final String? error;
   final Widget child;
+  final int? number;
+  final bool showIntroduction;
   const QuestionCard({
     super.key,
     required this.question,
     required this.child,
+    this.number,
+    this.showIntroduction = true,
     this.error,
   });
   @override
@@ -65,11 +69,20 @@ class QuestionCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (question.introduction.isNotEmpty) ...[
+        if (showIntroduction && question.introduction.isNotEmpty) ...[
           QuestionnaireRichText(question.introduction),
           const SizedBox(height: 8),
         ],
-        Text(question.text, style: AppTheme.cardTitle),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (number != null) ...[
+              Text('$number.', style: AppTheme.cardTitle),
+              const SizedBox(width: 8),
+            ],
+            Expanded(child: Text(question.text, style: AppTheme.cardTitle)),
+          ],
+        ),
         const SizedBox(height: 12),
         child,
         if (error != null) ...[

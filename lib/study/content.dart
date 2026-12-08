@@ -1,5 +1,5 @@
 class StudyContent {
-  static const appName = 'Skolios och rörelse';
+  static const appName = 'Scolimotion';
   static const title = 'Rörelse före och efter behandling';
   static const fullTitle =
       'Rörelsemönster före och efter behandling av adolescent idiopatisk skolios';
@@ -19,7 +19,7 @@ class StudyContent {
     ),
     (
       'Så går det till i appen',
-      'Identifiera dig med BankID, läs informationen och bekräfta ditt samtycke i appen. Svara sedan på frågor om din behandling och fysiska aktivitet. Behandlingstyp och behandlingsdatum behövs för att bestämma perioden för rörelsedata. Övriga frågor kan du hoppa över. Du hämtar och granskar rörelsedata från Apple Hälsa innan du väljer att skicka den.',
+      'Identifiera dig med BankID, läs informationen och bekräfta ditt samtycke i appen. Svara sedan på frågorna om din behandling och fysiska aktivitet. Behandlingstyp och behandlingsdatum behövs för att bestämma perioden för rörelsedata. Du hämtar och granskar rörelsedata från Apple Hälsa innan du väljer att skicka den.',
     ),
     (
       'Rörelsedata',

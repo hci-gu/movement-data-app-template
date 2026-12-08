@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 class AppTheme {
   static const Color ink = Color(0xFF173A3D);
-  static const Color ocean = Color(0xFF086273);
+  static const Color ocean = Color(0xFF05413E);
   static const Color foam = Color(0xFFE4F4EE);
   static const Color sand = Color(0xFFF6EFE4);
   static const Color accent = Color(0xFFC17D44);

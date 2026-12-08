@@ -72,3 +72,7 @@ api/app-*
 /context/
 
 test-env.txt
+
+# Icon drafts and stray exports (the chosen icon lives in assets/icon/source.png)
+/assets/icon/alternatives/
+/scoliosis-app-icon-1024.png

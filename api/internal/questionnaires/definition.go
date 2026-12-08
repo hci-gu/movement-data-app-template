@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -156,7 +158,7 @@ func (d Definition) Check() error {
 			}
 			parent := byID[q.Dependency]
 			for _, v := range values {
-				if v == nil || parent.Validate(v, time.Now()) != "" {
+				if unanswered(v) || parent.Validate(v, time.Now()) != "" {
 					return fmt.Errorf("invalid dependency value")
 				}
 			}
@@ -210,7 +212,7 @@ func (d Definition) Visible(answers map[string]any, gender string) map[string]bo
 		result := q.Audience == "" || q.Audience == "all" || q.Audience == gender
 		if q.Dependency != "" {
 			v := answers[q.Dependency]
-			result = result && show(q.Dependency) && v != nil && v != "" && matches(v, q.DependencyValue)
+			result = result && show(q.Dependency) && !unanswered(v) && matches(v, q.DependencyValue)
 		}
 		visible[id] = result
 		return result
@@ -271,6 +273,14 @@ func (q Question) Validate(value any, now time.Time) string {
 	return ""
 }
 
+func unanswered(value any) bool {
+	if value == nil {
+		return true
+	}
+	text, ok := value.(string)
+	return ok && strings.TrimFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' }) == ""
+}
+
 func (d Definition) Validate(answers map[string]any, gender string, now time.Time) map[string]string {
 	errors := map[string]string{}
 	visible := d.Visible(answers, gender)
@@ -288,11 +298,23 @@ func (d Definition) Validate(answers map[string]any, gender string, now time.Tim
 			errors[id] = "Frågan är inte tillgänglig."
 			continue
 		}
-		if value == nil || value == "" {
+		if unanswered(value) {
 			continue
 		}
 		if message := q.Validate(value, now); message != "" {
 			errors[id] = message
+		}
+	}
+	return errors
+}
+
+// ValidateRequired requires answers only for questions visible to this participant.
+func (d Definition) ValidateRequired(answers map[string]any, gender string, now time.Time) map[string]string {
+	errors := d.Validate(answers, gender, now)
+	visible := d.Visible(answers, gender)
+	for _, q := range d.Questions {
+		if visible[q.ID] && unanswered(answers[q.ID]) {
+			errors[q.ID] = "Svara på frågan."
 		}
 	}
 	return errors

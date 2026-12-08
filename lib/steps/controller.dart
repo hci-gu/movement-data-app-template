@@ -30,12 +30,16 @@ class StepsState {
   final DateTime? completedAt;
   final String? error;
   final double progress;
+  final bool limitedAccess;
+  final bool shortHistory;
   const StepsState({
     this.phase = StepsPhase.restoring,
     this.samples = const [],
     this.completedAt,
     this.error,
     this.progress = 0,
+    this.limitedAccess = false,
+    this.shortHistory = false,
   });
   bool get completed => completedAt != null;
   bool get busy =>
@@ -94,6 +98,8 @@ class StepsController extends StateNotifier<StepsState> {
             ? StepsPhase.empty
             : StepsPhase.ready,
         samples: List.unmodifiable(result.samples),
+        limitedAccess: result.authorized && result.limitedAccess,
+        shortHistory: result.authorized && result.shortHistory,
       );
     } catch (error) {
       if (active) {
@@ -113,10 +119,16 @@ class StepsController extends StateNotifier<StepsState> {
   }
 
   Future<void> upload() async {
-    if (!active || state.busy || state.samples.isEmpty || state.completed) {
+    if (!active ||
+        state.busy ||
+        state.samples.isEmpty ||
+        state.completed ||
+        state.shortHistory) {
       return;
     }
     final samples = state.samples;
+    final limitedAccess = state.limitedAccess;
+    final shortHistory = state.shortHistory;
     final cancellation = _upload = CancelToken();
     state = StepsState(phase: StepsPhase.uploading, samples: samples);
     try {
@@ -145,6 +157,8 @@ class StepsController extends StateNotifier<StepsState> {
         state = StepsState(
           phase: StepsPhase.error,
           samples: samples,
+          limitedAccess: limitedAccess,
+          shortHistory: shortHistory,
           error:
               'Uppladdningen kunde inte bekräftas. Checklistan är inte klar. Försök igen.',
         );

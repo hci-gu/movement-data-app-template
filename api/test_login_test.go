@@ -107,7 +107,7 @@ func TestReviewLoginCreatesIsolatedAccountsAndSupportsRealUploads(t *testing.T) 
 	request("GET", "/api/movement/window", first.Token, nil, 409)
 	w = request("POST", "/api/collections/answers/records", first.Token, map[string]any{
 		"user": first.Record.ID, "questionnaire": questionnaires.ScoliosisID,
-		"answers": map[string]any{questionnaires.TreatmentID: "surgery", questionnaires.SurgeryDateID: "2025-01-15"},
+		"answers": map[string]any{questionnaires.TreatmentID: "surgery", questionnaires.SurgeryDateID: "2025-01-15", "scoliquestion05": "rarely", "scoliquestion06": "rarely", "scoliquestion09": "under_1h"},
 	}, 200)
 	var answer struct{ User string }
 	if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil || answer.User != first.Record.ID {

@@ -191,6 +191,7 @@ List<PreviewCase> previewCases(DemoStudy study) {
         'Movement data',
         '/home',
         state: 'steps-$state',
+        actions: const ['show-step-upload'],
       ),
     const PreviewCase(
       'step-details',
@@ -198,7 +199,23 @@ List<PreviewCase> previewCases(DemoStudy study) {
       'Movement data',
       '/home',
       state: 'steps-ready',
-      actions: ['show-step-details'],
+      actions: ['show-step-upload', 'show-step-details'],
+    ),
+    const PreviewCase(
+      'steps-limited',
+      'Limited step history',
+      'Movement data',
+      '/home',
+      state: 'steps-limited',
+      actions: ['show-step-upload', 'step-upload-action'],
+    ),
+    const PreviewCase(
+      'steps-short',
+      'Insufficient step history',
+      'Movement data',
+      '/home',
+      state: 'steps-short',
+      actions: ['show-step-upload'],
     ),
     const PreviewCase(
       'account-menu',

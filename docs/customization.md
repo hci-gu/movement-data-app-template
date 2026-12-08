@@ -62,8 +62,8 @@ thresholds or selecting age-specific consent documents.
 Questionnaire parsing belongs to gateway/models. Cross-question relationship
 validation belongs to controller loading. Visibility recursively follows parent
 visibility; branch changes remove hidden answers. The screen preserves page
-position by question ID. Supplied answers are validated on explicit submission;
-skips remain unanswered. Saved responses are read-only. The backend independently
+position by question ID. Every visible question must be answered before submission.
+Saved responses are read-only. The backend independently
 checks definitions, answers, visibility and identity-derived audience. Registered
 gender is derived in `api/internal/study/identity.go` and passed into rules.
 Do not add `required`, `visibleWhen`, expressions or a condition registry to settings.

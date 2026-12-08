@@ -373,12 +373,16 @@ class DemoStepsController extends StepsController {
         now: () => demoNow,
       ) {
     final name = preview.state.replaceFirst('steps-', '');
-    final phase = preview.state == 'done'
+    final phase = name == 'limited' || name == 'short'
+        ? StepsPhase.ready
+        : preview.state == 'done'
         ? StepsPhase.complete
         : StepsPhase.values.where((p) => p.name == name).firstOrNull ??
               StepsPhase.idle;
     state = StepsState(
       phase: phase,
+      limitedAccess: name == 'limited',
+      shortHistory: name == 'short',
       progress: phase == StepsPhase.uploading ? .5 : 0,
       samples:
           [

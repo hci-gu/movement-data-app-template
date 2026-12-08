@@ -250,7 +250,7 @@ func TestQuestionnaireRejectsInvalidAndUnauthorizedWrites(t *testing.T) {
 		t.Fatal("gender absent from participant")
 	}
 	w = questionnaireRequest(h, "POST", "/api/collections/answers/records", token, map[string]any{"user": u.Id, "questionnaire": "testfrm00000001", "answers": map[string]any{}})
-	if w.Code != 200 {
+	if w.Code != 400 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	form, _ := app.FindRecordById("questionnaires", "testfrm00000001")
