@@ -50,22 +50,22 @@ recorded there.
 
 ## Archive in Xcode after a version bump or clean
 
-Set the version and build number in `pubspec.yaml` (for example `1.1.1+6`).
-From the repository root, regenerate the iOS release configuration before opening
-Xcode. For the HTTPS test backend:
+Set the App Store version and build number in `pubspec.yaml`. On macOS, run these
+commands from the repository root to prepare the iOS release against
+`https://scolimotion-api.prod.appadem.in`.
 
 ```sh
 flutter pub get
 flutter build ios --release --config-only --no-codesign \
-  --dart-define-from-file=deploy/flutter-test.json
+  --dart-define-from-file=deploy/flutter-production.json
 open ios/Runner.xcworkspace
 ```
 
-The configuration step installs CocoaPods dependencies when needed, propagates
-the version/build number and restores the API URL. In Xcode, select the **Runner**
-scheme and **Any iOS Device (arm64)**, then **Product → Archive**. Xcode applies
-the project's signing settings; `--no-codesign` above only affects the preparation
-command. Use the intended environment file for a different backend.
+The configuration step installs CocoaPods dependencies when needed and sets the
+version, build number, and production API URL for Xcode. Select the **Runner**
+scheme and **Any iOS Device (arm64)**, then choose **Product → Archive**. Xcode
+signs the archive using the project's signing settings. In Organizer, select the
+archive and choose **Distribute App** to upload it to App Store Connect.
 
 If Xcode reports “The sandbox is not in sync with the Podfile.lock”, compare
 `ios/Podfile.lock` with `ios/Pods/Manifest.lock`. A missing or mismatched manifest
