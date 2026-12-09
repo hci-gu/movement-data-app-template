@@ -28,7 +28,7 @@ spec:
                       name: movement-test-consent
             initContainers:
                 - name: publish-test-consent
-                  image: 'registry.k8s.gu.se/appademin/scolimotion-api:0.0.13-scolios-test'
+                  image: 'registry.k8s.gu.se/appademin/scolimotion-api:1.0.0'
                   imagePullPolicy: Always
                   command: [/pb/app]
                   args:
@@ -54,7 +54,7 @@ spec:
                           drop: [ALL]
             containers:
                 - name: scolimotion-api
-                  image: 'registry.k8s.gu.se/appademin/scolimotion-api:0.0.13-scolios-test'
+                  image: 'registry.k8s.gu.se/appademin/scolimotion-api:1.0.0'
                   imagePullPolicy: Always
                   # Retain the existing database and its original evidence keyring.
                   command: [/pb/app]
@@ -103,7 +103,7 @@ spec:
                     - configMapRef:
                         name: movement-kontoapi-config
                     - secretRef:
-                        name: movement-kontoapi-test
+                        name: movement-kontoapi-prod
                   env:
                     - name: STUDY_SKIP_DOTENV
                       value: "1"
@@ -130,7 +130,7 @@ metadata:
         kubernetes.io/tls-acme: 'true'
         haproxy.router.openshift.io/set-forwarded-headers: replace
 spec:
-    host: scolimotion-api.test.appadem.in
+    host: scolimotion-api.prod.appadem.in
     to:
         kind: Service
         name: scolimotion-api-service
