@@ -21,11 +21,11 @@ spec:
                       claimName: scolimotion-api-pv-claim
                 - name: study-keys
                   secret:
-                      secretName: movement-study-keys-simulation-v1
+                      secretName: scolimotion-study-keys-simulation-v1
                       defaultMode: 0440
-                - name: test-consent
+                - name: prod-consent
                   configMap:
-                      name: movement-test-consent
+                      name: scolimotion-prod-consent
             initContainers:
                 - name: publish-test-consent
                   image: 'registry.k8s.gu.se/appademin/scolimotion-api:1.0.0'
@@ -34,7 +34,7 @@ spec:
                   args:
                     - bankid
                     - publish-consent
-                    - --file=/pb/consent/test-consent.txt
+                    - --file=/pb/consent/scolimotion-prod-consent.txt
                     - --version=scoliosis-kontoapi-v1
                     - --title=Rörelsemönster vid skolios
                     - --if-missing
@@ -46,7 +46,7 @@ spec:
                     - mountPath: /pb/pb_data
                       name: scolimotion-api-persistent-storage
                     - mountPath: /pb/consent
-                      name: test-consent
+                      name: prod-consent
                       readOnly: true
                   securityContext:
                       allowPrivilegeEscalation: false
@@ -101,9 +101,9 @@ spec:
                         readOnly: true
                   envFrom:
                     - configMapRef:
-                        name: movement-kontoapi-config
+                        name: scolimotion-kontoapi-config
                     - secretRef:
-                        name: movement-kontoapi-prod
+                        name: scolimotion-kontoapi-prod
                   env:
                     - name: STUDY_SKIP_DOTENV
                       value: "1"

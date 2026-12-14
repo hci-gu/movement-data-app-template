@@ -125,7 +125,7 @@ sessions/approvals tied to the previous revision and start fresh mapped particip
 progress. The original authenticated provider identity remains encrypted in evidence.
 
 The upgrade preserves the active database at `/pb/pb_data/simulation-v1` and
-Secret `movement-study-keys-simulation-v1`. These existing resource names are
+Secret `scolimotion-study-keys-simulation-v1`. These existing resource names are
 storage compatibility details, not modes. The schema migration removes old mode
 fields, copies mapping revisions, retains participant IDs and leaves encrypted
 evidence unchanged. Consent remains `scoliosis-kontoapi-v1`; study eligibility

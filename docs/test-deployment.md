@@ -10,7 +10,7 @@ and [the workflow](workflow.md).
 
 The single replica uses the existing `movement-api-pv-claim` PVC. The active
 database remains at `/pb/pb_data/simulation-v1` and its original evidence keyring
-remains in Secret `movement-study-keys-simulation-v1`. These historical resource
+remains in Secret `scolimotion-study-keys-simulation-v1`. These historical resource
 names are retained to preserve the current users, mappings, consent and evidence.
 They do not activate any special behavior. Do not replace the keyring or point
 this deployment at a fresh database.

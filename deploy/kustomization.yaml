@@ -4,9 +4,9 @@ namespace: appademin
 resources:
   - api.yaml
 configMapGenerator:
-  - name: movement-kontoapi-config
+  - name: scolimotion-kontoapi-config
     envs:
-      - kontoapi-test.env
-  - name: movement-test-consent
+      - kontoapi-prod.env
+  - name: scolimotion-prod-consent
     files:
-      - test-consent.txt=consent/scoliosis-consent.txt
+      - scolimotion-prod-consent.txt=consent/scoliosis-consent.txt
