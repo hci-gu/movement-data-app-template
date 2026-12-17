@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"testing"
 
 	"github.com/pocketbase/pocketbase"
@@ -125,7 +126,7 @@ func TestAuthenticatedUploadIdentityGzipAndChunkOrdering(t *testing.T) {
 		t.Fatal("stored chunks", len(points), err)
 	}
 	info, err := os.Stat(chunkFilePath(user.Id, state.SessionID, 0))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatal("private upload permissions", err)
 	}
 }

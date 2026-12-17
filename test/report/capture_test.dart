@@ -173,6 +173,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         // A modal's first frame can start an animation after async state loads.
         await tester.pump(const Duration(milliseconds: 400));
+        if (preview.id == 'personal-number') {
+          expect(find.text('Ange ditt personnummer'), findsOneWidget);
+        } else if (preview.id == 'child-enrollment') {
+          expect(find.byType(CupertinoTextField), findsNWidgets(2));
+        } else if (preview.id == 'child-return') {
+          expect(find.byType(CupertinoTextField), findsOneWidget);
+        } else if (preview.id == 'child-links') {
+          expect(
+            find.text('Kopiera länk till vårdnadshavare 2'),
+            findsOneWidget,
+          );
+        }
         if (preview.id == 'done') {
           await tester.pump(const Duration(milliseconds: 1600));
         }
@@ -282,6 +294,10 @@ void main() {
 
   for (final id in [
     'introduction',
+    'personal-number',
+    'child-enrollment',
+    'child-return',
+    'child-links',
     'consent',
     'bankid-pending',
     'bankid-qr',

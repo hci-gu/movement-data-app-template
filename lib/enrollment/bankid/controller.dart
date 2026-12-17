@@ -118,7 +118,11 @@ class BankIdController extends StateNotifier<AuthenticationState> {
   Future<void> begin() => _run(() async {
     state = const AuthenticationState(begun: true, busy: true);
   });
-  Future<void> start(String mode) => _run(() => _start(mode));
+  String? _personalNumber;
+  Future<void> start(String mode, {String? personalNumber}) => _run(() {
+    _personalNumber = personalNumber ?? _personalNumber;
+    return _start(mode);
+  });
   Future<void> _start(String mode) async {
     if (state.attempt?.pending == true) {
       await _update(await gateway.status(state.attempt!));
@@ -139,7 +143,11 @@ class BankIdController extends StateNotifier<AuthenticationState> {
     state = state.copyWith(attempt: a, begun: true, clearQR: true);
     BankIdAttempt result;
     try {
-      result = await gateway.start(a, {'clientSecret': secret, 'mode': mode});
+      result = await gateway.start(a, {
+        'clientSecret': secret,
+        'mode': mode,
+        'personalNumber': _personalNumber,
+      });
     } on BankIdStartRejected {
       await store.clear();
       if (mounted) state = state.copyWith(clearAttempt: true);

@@ -11,6 +11,9 @@ import (
 )
 
 func guardianCookie(id string) string { return "guardian_" + id }
+
+const guardianEnrollmentError = "Kontrollera personnumren i studieappen och skapa en ny länk. Om samtycket har ändrats behöver alla vårdnadshavare läsa det igen."
+
 func (s *Service) registerGuardianRoutes(r *router.Router[*core.RequestEvent], g *router.RouterGroup[*core.RequestEvent]) {
 	g.GET("/guardians", func(e *core.RequestEvent) error {
 		status, err := s.guardianStatus(e.Auth)
@@ -39,11 +42,8 @@ func (s *Service) registerGuardianRoutes(r *router.Router[*core.RequestEvent], g
 	r.GET("/guardian/{id}", func(e *core.RequestEvent) error {
 		s.guardianHeaders(e)
 		id := e.Request.PathValue("id")
-		if !guardianRequestIDPattern.MatchString(id) {
-			return e.NoContent(404)
-		}
-		request, err := s.App.FindRecordById("guardian_requests", id)
-		if err != nil {
+		invite := s.invitation(id)
+		if !guardianRequestIDPattern.MatchString(id) && invite == nil {
 			return e.NoContent(404)
 		}
 		a, err := s.guardianPageAttempt(e)
@@ -53,7 +53,15 @@ func (s *Service) registerGuardianRoutes(r *router.Router[*core.RequestEvent], g
 				return problem(400, "invalidIP", "Anslutningen kunde inte verifieras.")
 			}
 			var credential string
-			a, credential, err = s.startGuardian(e.Request.Context(), request, ip)
+			if invite != nil {
+				a, credential, err = s.startInvitedGuardian(e.Request.Context(), invite, ip)
+			} else {
+				request, lookupErr := s.App.FindRecordById("guardian_requests", id)
+				if lookupErr != nil {
+					return e.NoContent(404)
+				}
+				a, credential, err = s.startGuardian(e.Request.Context(), request, ip)
+			}
 			if err != nil {
 				return err
 			}
@@ -134,6 +142,15 @@ func (s *Service) registerGuardianRoutes(r *router.Router[*core.RequestEvent], g
 			return problem(400, "acceptanceRequired", "Du behöver bekräfta ditt samtycke.")
 		}
 		in := AcceptanceInput{Version: e.Request.PostForm.Get("consentTextId"), DocumentHash: e.Request.PostForm.Get("documentHash")}
+		if a.Invitation != nil {
+			if err := s.confirmInvitation(a, in); err != nil {
+				return renderGuardianPage(e, guardianPageView{Mode: "enrollmentError", Message: guardianEnrollmentError})
+			}
+			if a.Invitation.enrollment.returning {
+				return renderGuardianPage(e, guardianPageView{Mode: "signedIn"})
+			}
+			return guardianApprovedPage(e)
+		}
 		if err = s.approveGuardian(a, in, e.Request.PostForm.Get("participantConsentId")); err != nil {
 			return renderGuardianPage(e, guardianPageView{Mode: "error", Message: "Samtycket sparades inte. Det kan ha ändrats eller inbjudan kan ha gått ut. Öppna inbjudan och läs samtycket igen.", DoneURL: "/guardian/" + a.GuardianRequestID})
 		}
@@ -142,7 +159,7 @@ func (s *Service) registerGuardianRoutes(r *router.Router[*core.RequestEvent], g
 }
 func (s *Service) guardianPageAttempt(e *core.RequestEvent) (*Attempt, error) {
 	id := e.Request.PathValue("id")
-	if !guardianRequestIDPattern.MatchString(id) {
+	if !guardianRequestIDPattern.MatchString(id) && s.invitation(id) == nil {
 		return nil, restartRequired()
 	}
 	cookie, err := e.Request.Cookie(guardianCookie(id))
@@ -188,6 +205,14 @@ func (s *Service) guardianView(e *core.RequestEvent, a *Attempt) error {
 	}
 	if a.Status != "accepted" {
 		return renderGuardianPage(e, guardianPageView{Mode: "error", Message: "Identifieringen slutfördes inte. Inget samtycke registrerades.", DoneURL: "/guardian/" + a.GuardianRequestID, RestartURL: "/guardian/" + a.GuardianRequestID + "/restart", CSRF: a.Nonce})
+	}
+	if a.Invitation != nil {
+		en := a.Invitation.enrollment
+		mode := "consent"
+		if en.returning {
+			mode = "login"
+		}
+		return renderGuardianPage(e, guardianPageView{Mode: mode, Document: &en.doc, ParticipantSuffix: en.child[8:], CSRF: a.Nonce, ApproveURL: "/guardian/" + a.GuardianRequestID + "/approve"})
 	}
 	request, err := s.App.FindRecordById("guardian_requests", a.GuardianRequestID)
 	if err != nil {

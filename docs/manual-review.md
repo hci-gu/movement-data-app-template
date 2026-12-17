@@ -22,7 +22,8 @@ flutter run --dart-define-from-file=deploy/flutter-local.json
 
 The local default is `http://127.0.0.1:8091`. KontoAPI requires a manual return from BankID; see [BankID testing](bankid-testing.md).
 
-- [ ] Fresh launch shows introduction, Continue with BankID, the temporary Test login button and optional study information.
+- [ ] Start at the introduction and enter a Swedish personal number. Verify the 15th-birthday boundary, a mismatching BankID, one guardian, and two guardians opening separate links on their phones.
+- [ ] Confirm the child can decline after both guardians accept. Verify the questionnaire stays locked until the child accepts. Log out, return with one linked guardian and check that the same questionnaire response is shown. Repeat after two hours and check rejection for an unrelated guardian.
 - [ ] Apply [design and copy guidelines](design-guidelines.md): introduction artwork is centered in its size constraint; study, consent and checklist titles sit in a distinct navigation bar with a visible bottom separator before scrolling. Copy is factual and source-backed, without invented slogans or duplicated checklist headings.
 - [ ] Final study copy, contacts, assets and consent contain no unfinished placeholders. There are no invented “not open yet”, draft or coming-soon notices and no inactive enrollment workaround. Resolve missing inputs/configuration as delivery requirements; verify authentication and consent acceptance against the intended backend. Genuine runtime failures retain useful retry actions.
 - [ ] Generate/install the study icon using [the icon guide](app-icons.md), run `prepare-app-icons.py --check`, inspect the small exports and installed Home Screen icon, and verify the App Store icon in the release archive before upload.
@@ -38,7 +39,7 @@ The local default is `http://127.0.0.1:8091`. KontoAPI requires a manual return 
 - [ ] Swipe questions vertically and use Previous/Next to skip or revisit questions. Manual navigation, touching another control, leaving the form and backgrounding the app cancel pending automatic navigation. Saved responses never advance by themselves.
 - [ ] Short question content is vertically centered; long content scrolls within its page. Tap empty space at both ends of date/choice rows to check the full-width hit area. Check large text, keyboard, VoiceOver/TalkBack and reduced motion.
 - [ ] At 320 logical pixels wide and 2× text size, inspect introduction, consent, every BankID state, checklist, guardian sheet and Done. No clipped text or horizontal overflow; final actions and long-document endings remain reachable. Also check safe areas, navigation and keyboard on a physical iPhone.
-- [ ] Fill a conditional answer, change its parent and confirm hidden answers disappear and progress updates. Gender-specific questions use BankID identity facts.
+- [ ] Fill a conditional answer, change its parent and confirm hidden answers disappear and progress updates. Check that the sex-specific question uses the patient's number for both enrollment paths.
 - [ ] Only the final page offers Submit. Invalid supplied answers return to their page. Network failure preserves draft/page for retry. Leaving a dirty form prompts; Previous does not.
 - [ ] Confirmed submission returns home. Completed rows open saved responses read-only.
 - [ ] On a physical device, allow/deny health permission, check empty data, preview details, explicitly upload, interrupt and retry. Only full success completes the task. Home itself never requests health access.

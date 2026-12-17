@@ -374,7 +374,7 @@ func TestIdentityMappingMappingEditsResetIdentityAndRevokeOldSessions(t *testing
 	if err = s.advance(context.Background(), next); err != nil {
 		t.Fatal(err)
 	}
-	if next.Status != "rejected" || next.Hint != "ageIneligible" || next.PersonalNumber != testActor {
+	if next.Status != "accepted" || next.PersonalNumber != testActor {
 		t.Fatal("deleted mapping did not restore the real identity and its age rules")
 	}
 }
@@ -466,10 +466,10 @@ func TestIdentityMappingAgeBoundariesAndProviderFailures(t *testing.T) {
 		pn                 string
 		accepted, guardian bool
 	}{
-		{"201611110004", false, false}, {"201611100004", true, true},
+		{"201611110004", true, true}, {"201611100004", true, true},
 		{"201111110004", true, true}, {"201111100004", true, false},
 		{"200811100004", true, false}, {"199611100004", true, false},
-		{"199511110004", true, false}, {"199511100004", false, false},
+		{"199511110004", true, false}, {"199511100004", true, false},
 	} {
 		t.Run(tc.pn, func(t *testing.T) {
 			s, f, _, _ := mappedService(t, tc.pn)

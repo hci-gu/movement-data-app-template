@@ -46,12 +46,31 @@ numeric answers remain unchanged and display in saved responses.
 
 ## Implemented collection and authorization
 
-BankID supplies verified identity. Participants aged 10–14 need all selected
-guardians (one or two); the guardian form defaults to two and explains that all
-guardians must approve. Ages 15–30 consent for themselves. Guardians must be adults,
-must match the requested identity, and cannot be the participant. The template
-verifies identity, not the legal guardianship relationship. No age selector or
-birth-date question establishes access.
+Enrollment starts with the patient's Swedish personal number. The app has no
+minimum or maximum age cutoff. The age range in the source application above
+describes the research protocol. From the 15th birthday, the patient's own
+BankID must match the entered number before consent. Younger children enter all
+legal guardians (one or two, default two) during a supervised office visit.
+Each adult opens their individual link, verifies the expected identity and
+explicitly accepts the displayed document. The child then accepts or declines
+on the patient's device. Staff supervise the relationship in the office.
+For children, the questionnaire's registered-sex branch uses the child's entered
+personal number. The authentication evidence identifies the adult who used BankID.
+
+The app's credential and the individual guardian invitation links expire after
+30 minutes or on backend restart while enrolling. Confirmed decisions are stored
+in PocketBase. A completed session lasts two hours from authentication. A
+returning child enters their number, chooses the returning-participant option
+and sends a link to one previously registered guardian. That guardian verifies
+and confirms the login. Current consent from everyone is required for re-entry.
+Existing accounts keep their data and their guardian roster. Legacy accounts
+with incomplete guardian rosters require assisted reconciliation before using
+guardian-only login.
+
+Release the app and backend together. New app enrollments use
+`/api/enrollment/route` and `/api/enrollment/guardians`. Participant BankID
+starts now require the expected personal number. The additive PocketBase
+migration records versioned guardian decisions and preserves existing receipts.
 
 `GET /api/movement/window` requires a participant session, current consent and
 any required guardian approvals. It derives the window from the saved study

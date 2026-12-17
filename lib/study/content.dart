@@ -15,11 +15,11 @@ class StudyContent {
     ),
     (
       'Vem kan delta?',
-      'Studien vänder sig till svensktalande personer mellan 10 och 30 år som behandlats för adolescent idiopatisk skolios på Sahlgrenska universitetssjukhuset 2020–2027. Du behöver ha använt iPhone sedan minst sex månader före behandlingsstart. Forskargruppen bedömer vilka som kan delta.',
+      'Studien vänder sig till svensktalande personer som behandlats för adolescent idiopatisk skolios på Sahlgrenska universitetssjukhuset 2020–2027. Du behöver ha använt iPhone sedan minst sex månader före behandlingsstart. Forskargruppen bedömer vilka som kan delta.',
     ),
     (
       'Så går det till i appen',
-      'Identifiera dig med BankID, läs informationen och bekräfta ditt samtycke i appen. Svara sedan på frågorna om din behandling och fysiska aktivitet. Behandlingstyp och behandlingsdatum behövs för att bestämma perioden för rörelsedata. Du hämtar och granskar rörelsedata från Apple Hälsa innan du väljer att skicka den.',
+      'Ange ditt personnummer. Från 15 års ålder identifierar du dig med BankID. Är du yngre identifierar sig dina vårdnadshavare och samtycker först. Sedan väljer du själv om du vill delta. Svara på frågorna om din behandling och fysiska aktivitet. Behandlingstyp och behandlingsdatum behövs för att bestämma perioden för rörelsedata. Du hämtar och granskar rörelsedata från Apple Hälsa innan du väljer att skicka den.',
     ),
     (
       'Rörelsedata',

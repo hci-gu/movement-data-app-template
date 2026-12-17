@@ -36,12 +36,12 @@
   {{if eq .Mode "authenticating"}}
   <main data-state-url="{{.StateURL}}" data-qr-url="{{.QRURL}}" data-done-url="{{.DoneURL}}">
     <h1>Bekräfta din identitet</h1>
-    <p>Identifiera dig med BankID. Därefter kan du läsa samtycket och välja om du vill samtycka till deltagandet.</p>
+    <p>{{if .Returning}}Identifiera dig med BankID för att bekräfta barnets inloggning i studieappen.{{else}}Identifiera dig med BankID. Därefter kan du läsa samtycket och välja om du vill samtycka till deltagandet.{{end}}</p>
     <section class="option"><h2>På den här telefonen</h2><p>Återvänd till den här sidan när du har bekräftat din identitet.</p><a class="button" href="{{.MobileLink}}" referrerpolicy="origin">Öppna BankID på den här telefonen</a></section>
     <section class="option"><h2>På den här datorn</h2><a class="button" href="{{.DesktopLink}}">Öppna BankID på den här datorn</a></section>
     <section class="option"><h2>På en annan telefon</h2><p>Skanna den föränderliga koden med BankID.</p><img class="qr" id="qr" src="{{.QRURL}}" alt="Föränderlig BankID QR-kod" width="280" height="280"></section>
     <p class="status" id="status" role="status">Väntar på BankID…</p>
-    <a class="button" id="continue" href="{{.DoneURL}}" hidden>Fortsätt till samtycket</a>
+    <a class="button" id="continue" href="{{.DoneURL}}" hidden>Fortsätt</a>
     <form action="{{.RestartURL}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button secondary" type="submit">Starta en ny förfrågan</button></form>
   </main>
   <script nonce="{{.StyleNonce}}">
@@ -83,8 +83,15 @@
     </form>
     <p class="muted after-action">Stäng sidan om du inte vill samtycka. Ditt samtycke registreras först när du trycker på knappen ovan.</p>
   </main>
+  {{else if eq .Mode "login"}}
+  <main><h1>Bekräfta barnets inloggning</h1><p>Logga in deltagaren vars personnummer slutar på <strong>{{.ParticipantSuffix}}</strong> i studieappen på den enhet som skickade länken.</p>
+  <form action="{{.ApproveURL}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button" type="submit" name="accept" value="yes">Bekräfta inloggning</button></form></main>
+  {{else if eq .Mode "signedIn"}}
+  <main><h1>Inloggningen är bekräftad</h1><p>Barnet kan fortsätta i studieappen.</p></main>
   {{else if eq .Mode "approved"}}
   <main><span class="mark" aria-hidden="true">✓</span><h1>Samtycket har registrerats</h1><p>Ditt samtycke har registrerats efter identifiering med BankID. Du kan stänga sidan.</p></main>
+  {{else if eq .Mode "enrollmentError"}}
+  <main><h1>Det gick inte att bekräfta förfrågan</h1><p>{{.Message}}</p></main>
   {{else if eq .Mode "error"}}
   <main><h1>Samtycket har inte registrerats</h1><p>{{.Message}}</p>
   {{if .RestartURL}}<form action="{{.RestartURL}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button" type="submit">Försök igen</button></form>

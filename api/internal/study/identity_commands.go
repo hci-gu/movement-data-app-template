@@ -19,15 +19,7 @@ func registerIdentityCommands(app *pocketbase.PocketBase) {
 			return errors.New("use a past YYYY-MM-DD birth date and a three-digit serial")
 		}
 		base := birth.Format("20060102") + serial
-		sum := 0
-		for i, ch := range base[2:] {
-			n := int(ch - '0')
-			if i%2 == 0 {
-				n *= 2
-			}
-			sum += n/10 + n%10
-		}
-		cmd.Println(fmt.Sprintf("%s%d", base, (10-sum%10)%10))
+		cmd.Println(fmt.Sprintf("%s%d", base, personalCheckDigit(base)))
 		return nil
 	}}
 	identity.Flags().StringVar(&birthDate, "birth-date", "", "Fictional YYYY-MM-DD birth date")

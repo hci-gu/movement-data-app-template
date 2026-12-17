@@ -59,18 +59,19 @@ explicitly approve before the participant can upload.
 
 ## Age cases
 
-This study includes ages **10–30**. Ages **10–14** need one or two selected adult
-guardians; ages **15–30** consent for themselves. Guardians must be **18+**.
+The app accepts any age. Below **15**, enter the child's number and invite every
+legal guardian. From **15**, enter the expected participant identity and use
+participant BankID. Guardians must be **18+**.
 These dates assume 2026-11-10; adjust them as the calendar advances.
 
 | Scenario | Test birth date |
 | --- | --- |
-| Below minimum age | 2017-11-10 |
+| Younger child, guardian required | 2017-11-10 |
 | Guardian required | 2012-11-10 |
 | Just old enough to consent independently | 2011-11-10 |
 | Age 18 | 2008-11-10 |
 | Age 30 | 1996-11-10 |
-| Above maximum age | 1995-11-10 |
+| Above 30, self-consent | 1995-11-10 |
 
 Generate a checksum-correct fixture with the ordinary binary:
 

@@ -1,12 +1,13 @@
 class Participant {
   final String id, gender;
-  final bool guardianRequired, consentRequired, testLogin;
+  final bool guardianRequired, consentRequired, testLogin, guardianEnrollment;
   const Participant({
     required this.id,
     this.gender = 'unknown',
     this.guardianRequired = false,
     this.consentRequired = false,
     this.testLogin = false,
+    this.guardianEnrollment = false,
   });
   bool get canParticipate => !guardianRequired && !consentRequired;
   factory Participant.fromJson(Map<String, dynamic> json) {
@@ -20,6 +21,7 @@ class Participant {
       guardianRequired: json['guardianRequired'] == true,
       consentRequired: json['consentRequired'] == true,
       testLogin: json['testLogin'] == true,
+      guardianEnrollment: json['guardianEnrollment'] == true,
     );
   }
   Map<String, dynamic> toJson() => {
@@ -28,8 +30,10 @@ class Participant {
     'guardianRequired': guardianRequired,
     'consentRequired': consentRequired,
     'testLogin': testLogin,
+    'guardianEnrollment': guardianEnrollment,
   };
   Participant requiringGuardian() => Participant(
+    guardianEnrollment: guardianEnrollment,
     id: id,
     gender: gender,
     testLogin: testLogin,
@@ -37,6 +41,7 @@ class Participant {
     guardianRequired: true,
   );
   Participant requiringConsent() => Participant(
+    guardianEnrollment: guardianEnrollment,
     id: id,
     gender: gender,
     testLogin: testLogin,

@@ -89,7 +89,7 @@ def executable(name: str) -> str:
 def run(command: list[str], name: str, checks: list[dict], cwd: Path = ROOT) -> str:
     print(f"[{name}] {' '.join(command[:4])}", flush=True)
     start = time.monotonic()
-    result = subprocess.run(command, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    result = subprocess.run(command, cwd=cwd, text=True, encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (WORK / f"{name}.log").write_text(result.stdout, encoding="utf-8")
     checks.append({"name": name, "status": "passed" if result.returncode == 0 else "failed", "seconds": round(time.monotonic() - start, 1)})
     if result.returncode:
@@ -147,7 +147,7 @@ def guardian_captures(checks: list[dict]) -> list[dict]:
     try:
         run(command + ["open", f"http://127.0.0.1:{server.server_port}/authenticating.html"], "browser-open", checks, WORK)
         run(command + ["resize", "390", "844"], "browser-size", checks, WORK)
-        for mode, title in [("authenticating", "Guardian BankID handoff"), ("expired", "Guardian authentication expired"), ("failed", "Guardian authentication failed"), ("checking", "Checking guardian identity"), ("consent", "Guardian consent review"), ("approved", "Guardian approval received"), ("error", "Guardian approval unavailable")]:
+        for mode, title in [("authenticating", "Guardian BankID handoff"), ("returning", "BankID for a returning child"), ("expired", "Guardian authentication expired"), ("failed", "Guardian authentication failed"), ("checking", "Checking guardian identity"), ("consent", "Guardian consent review"), ("approved", "Guardian approval received"), ("login", "Confirm a returning child's login"), ("signedIn", "Guardian confirmed login"), ("enrollmentError", "Unable to confirm enrollment"), ("error", "Guardian approval unavailable")]:
             run(command + ["goto", f"http://127.0.0.1:{server.server_port}/{mode}.html"], f"browser-{mode}-open", checks, WORK)
             # Wait for the page's own JavaScript to consume its local response.
             if mode in ("authenticating", "expired", "failed"):

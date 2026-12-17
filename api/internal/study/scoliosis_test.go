@@ -99,7 +99,7 @@ func TestWeeklyChoiceAndLegacyRetry(t *testing.T) {
 	}
 }
 
-func TestStudyAgeEnforcedAtAuthentication(t *testing.T) {
+func TestStudyHasNoMinimumOrMaximumAge(t *testing.T) {
 	s, f, _ := testService(t)
 	for _, years := range []int{9, 31} {
 		a, err := s.Start(context.Background(), StartInput{ClientSecret: randomSecret(), Mode: "qr"}, "192.0.2.1")
@@ -110,7 +110,7 @@ func TestStudyAgeEnforcedAtAuthentication(t *testing.T) {
 		if err := s.advance(context.Background(), a); err != nil {
 			t.Fatal(err)
 		}
-		if a.Status != "rejected" || a.Hint != "ageIneligible" || a.UserID != "" {
+		if a.Status != "accepted" || a.UserID == "" {
 			t.Fatalf("age %d: status=%s hint=%s user=%s", years, a.Status, a.Hint, a.UserID)
 		}
 	}

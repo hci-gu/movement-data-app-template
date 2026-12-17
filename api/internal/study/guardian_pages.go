@@ -16,6 +16,7 @@ var guardianPageFiles embed.FS
 var guardianPageTemplate = template.Must(template.ParseFS(guardianPageFiles, "guardian.html"))
 
 type guardianPageView struct {
+	Returning                                               bool
 	Mode                                                    string
 	StyleNonce                                              string
 	MobileLink                                              string
@@ -32,6 +33,7 @@ func guardianLaunchPage(e *core.RequestEvent, a *Attempt) error {
 	base := "/guardian/" + a.GuardianRequestID
 	return renderGuardianPage(e, guardianPageView{
 		Mode:        "authenticating",
+		Returning:   a.Invitation != nil && a.Invitation.enrollment.returning,
 		MobileLink:  "https://app.bankid.com/?autostarttoken=" + url.QueryEscape(a.Order.AutoStartToken),
 		DesktopLink: template.URL("bankid:///?autostarttoken=" + url.QueryEscape(a.Order.AutoStartToken)),
 		QRURL:       base + "/qr",

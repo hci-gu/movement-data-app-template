@@ -4,9 +4,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../ui/theme.dart';
 import 'bankid/controller.dart';
 import 'bankid/models.dart';
+import 'package:go_router/go_router.dart';
 
 class LoginScreen extends HookConsumerWidget {
-  const LoginScreen({super.key});
+  final String? personalNumber;
+  const LoginScreen({super.key, this.personalNumber});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(bankIdProvider);
@@ -61,13 +63,23 @@ class LoginScreen extends HookConsumerWidget {
             CupertinoButton.filled(
               onPressed: state.busy
                   ? null
-                  : () => controller.start('sameDevice'),
+                  : () => controller.start(
+                      'sameDevice',
+                      personalNumber: personalNumber,
+                    ),
               child: const Text('Öppna BankID'),
             ),
             const SizedBox(height: 12),
             CupertinoButton(
-              onPressed: state.busy ? null : () => controller.start('qr'),
+              onPressed: state.busy
+                  ? null
+                  : () =>
+                        controller.start('qr', personalNumber: personalNumber),
               child: const Text('Använd BankID på en annan enhet'),
+            ),
+            CupertinoButton(
+              onPressed: state.busy ? null : () => context.goNamed('enroll'),
+              child: const Text('Ändra personnummer'),
             ),
           ] else ...[
             AppCard(

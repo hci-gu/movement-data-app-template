@@ -12,10 +12,10 @@ import (
 )
 
 func TestAdultBirthday(t *testing.T) {
-	if adult("200811032384", time.Date(2026, 11, 2, 23, 59, 59, 0, time.UTC)) {
+	if adult("200811032384", time.Date(2026, 11, 2, 23, 59, 59, 0, studyLocation)) {
 		t.Fatal("adult too early")
 	}
-	if !adult("200811032384", time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)) {
+	if !adult("200811032384", time.Date(2026, 11, 3, 0, 0, 0, 0, studyLocation)) {
 		t.Fatal("birthday not adult")
 	}
 }

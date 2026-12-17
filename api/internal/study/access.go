@@ -3,10 +3,11 @@ package study
 import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/security"
+	"time"
 )
 
 func (s *Service) userDTO(user *core.Record) map[string]any {
-	return map[string]any{"id": user.Id, "collectionId": user.Collection().Id, "collectionName": "users", "personalNumber": user.GetString("personalNumber"), "testLogin": user.GetBool("testLogin"), "gender": Gender(user.GetString("personalNumber")), "consentRequired": !s.activeConsent(s.App, user), "guardianRequired": !s.guardianEligible(s.App, user)}
+	return map[string]any{"id": user.Id, "collectionId": user.Collection().Id, "collectionName": "users", "personalNumber": user.GetString("personalNumber"), "testLogin": user.GetBool("testLogin"), "gender": Gender(user.GetString("personalNumber")), "consentRequired": !s.activeConsent(s.App, user), "guardianRequired": !s.guardianEligible(s.App, user), "guardianEnrollment": !s.canConsentIndependently(user)}
 }
 func (s *Service) validateSession(e *core.RequestEvent) error {
 	token := bearer(e)
@@ -21,10 +22,10 @@ func (s *Service) validateSession(e *core.RequestEvent) error {
 	}
 	authentication, _ := claims["authentication"].(string)
 	event, err := s.App.FindRecordById("authentications", authentication)
-	if err != nil || event.GetString("user") != user.Id || event.GetString("purpose") != "participant" || event.GetString("outcome") != "accepted" {
-		return problem(401, "sessionExpired", "Sign in again with BankID.")
+	if err != nil || !s.now().Before(time.Unix(int64(event.GetInt("receivedAt")), 0).Add(SessionLifetime)) {
+		return problem(401, "sessionExpired", "Authenticate again.")
 	}
-	if !s.validAuthentication(s.App, authentication, "participant", user.GetString("personalNumber"), user.Id) {
+	if !s.validParticipantEvent(s.App, user, authentication) {
 		return problem(401, "sessionExpired", "Authenticate again.")
 	}
 	e.Auth = user
@@ -54,7 +55,7 @@ func (s *Service) authorizeParticipant(e *core.RequestEvent) error {
 	return nil
 }
 func ProtectRecords(app core.App) {
-	managed := []string{"consent_texts", "authentications", "consent_acceptances", "guardian_requests", "guardian_approvals", "users"}
+	managed := []string{"consent_texts", "authentications", "consent_acceptances", "guardian_requests", "guardian_approvals", "guardian_decisions", "users"}
 	app.OnRecordCreateRequest(managed...).BindFunc(func(e *core.RecordRequestEvent) error {
 		return problem(403, "managedRecord", "Use the study administration or BankID flow.")
 	})

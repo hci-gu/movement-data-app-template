@@ -100,6 +100,7 @@ func (s *Service) RegisterRoutes(r *router.Router[*core.RequestEvent]) {
 		return e.Next()
 	})
 	s.registerGuardianRoutes(r, g)
+	s.registerEnrollment(g)
 	// Temporary App Review entry point; uses the same session and consent routes.
 	g.POST("/test-login", s.testLogin)
 	g.GET("/movement/window", func(e *core.RequestEvent) error {
@@ -137,6 +138,10 @@ func (s *Service) RegisterRoutes(r *router.Router[*core.RequestEvent]) {
 		var in StartInput
 		if err := e.BindBody(&in); err != nil {
 			return problem(400, "invalidRequest", "Invalid request.")
+		}
+		in.PersonalNumber = normalizeNumber(in.PersonalNumber)
+		if !validIdentity(in.PersonalNumber, s.now()) || !atLeastAge(in.PersonalNumber, s.now(), 15) {
+			return problem(400, "invalidParticipant", "Ange deltagarens personnummer. Barn under 15 år behöver vårdnadshavare.")
 		}
 		ip, err := s.Config.endUserIP(e.Request)
 		if err != nil {
@@ -272,7 +277,7 @@ func (s *Service) attemptResponse(e *core.RequestEvent, a *Attempt) error {
 		}
 		if a.Grant == nil {
 			expires := a.FinishedAt.Add(SessionLifetime)
-			token, err := security.NewJWT(jwt.MapClaims{core.TokenClaimType: core.TokenTypeAuth, core.TokenClaimId: user.Id, core.TokenClaimCollectionId: user.Collection().Id, core.TokenClaimRefreshable: false, "authentication": a.AuthenticationID, "exp": expires.Unix()}, user.TokenKey()+user.Collection().AuthToken.Secret, expires.Sub(s.now()))
+			token, err := s.sessionToken(user, a.AuthenticationID, expires)
 			if err != nil {
 				return err
 			}
@@ -291,4 +296,8 @@ type grant struct {
 	Token     string         `json:"token"`
 	ExpiresAt int64          `json:"expiresAt"`
 	Record    map[string]any `json:"record"`
+}
+
+func (s *Service) sessionToken(user *core.Record, authentication string, expires time.Time) (string, error) {
+	return security.NewJWT(jwt.MapClaims{core.TokenClaimType: core.TokenTypeAuth, core.TokenClaimId: user.Id, core.TokenClaimCollectionId: user.Collection().Id, core.TokenClaimRefreshable: false, "authentication": authentication, "exp": expires.Unix()}, user.TokenKey()+user.Collection().AuthToken.Secret, expires.Sub(s.now()))
 }

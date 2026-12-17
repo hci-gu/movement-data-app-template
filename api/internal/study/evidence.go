@@ -12,6 +12,7 @@ import (
 )
 
 type AuthenticationEvidence struct {
+	Child           string                `json:"child,omitempty"`
 	TestLogin       *TestLoginEvidence    `json:"testLogin,omitempty"`
 	IdentityMapping *testidentity.Mapping `json:"identityMapping,omitempty"`
 	Provider        string                `json:"provider"`
@@ -21,6 +22,7 @@ type AuthenticationEvidence struct {
 	ReceivedAt      string                `json:"receivedAt"`
 }
 type ConsentEvidence struct {
+	WithdrawalID         string   `json:"withdrawalId,omitempty"`
 	Method               string   `json:"method"`
 	Document             Document `json:"document"`
 	AuthenticationID     string   `json:"authenticationId"`
@@ -52,8 +54,8 @@ func validIdentity(value string, now time.Time) bool {
 	if !personalNumberPattern.MatchString(value) {
 		return false
 	}
-	birth, err := time.Parse("20060102", value[:8])
-	return err == nil && !birth.After(now.UTC())
+	birth, err := time.ParseInLocation("20060102", value[:8], studyLocation)
+	return err == nil && birth.Year() > 0 && !birth.After(now)
 }
 func (s *Service) finalize(a *Attempt) error {
 	status, hint := a.Terminal, a.Hint
@@ -73,7 +75,11 @@ func (s *Service) finalize(a *Attempt) error {
 					return err
 				}
 				personal, a.IdentityMapping = run.Resolve(a.Result.PersonalNumber, testidentity.Role(a.Purpose), a.ExpectedGuardian)
-				if a.Purpose == "guardian" {
+				if a.Invitation != nil {
+					if personal != a.ExpectedGuardian || !adult(personal, s.now()) {
+						status, hint = "rejected", "guardianMismatch"
+					}
+				} else if a.Purpose == "guardian" {
 					request, err := tx.FindRecordById("guardian_requests", a.GuardianRequestID)
 					if err != nil {
 						return err
@@ -87,8 +93,8 @@ func (s *Service) finalize(a *Attempt) error {
 					} else if !s.activeConsent(tx, user) || s.canConsentIndependently(user) {
 						status, hint = "rejected", "requestUnavailable"
 					}
-				} else if !atLeastAge(personal, s.now(), 10) || atLeastAge(personal, s.now(), 31) {
-					status, hint = "rejected", "ageIneligible"
+				} else if a.ExpectedParticipant != "" && personal != a.ExpectedParticipant {
+					status, hint = "rejected", "participantMismatch"
 				} else {
 					revision := ""
 					if a.IdentityMapping != nil {
@@ -137,6 +143,9 @@ func (s *Service) finalize(a *Attempt) error {
 			return err
 		}
 		evidence := AuthenticationEvidence{IdentityMapping: a.IdentityMapping, Provider: "kontoapi", OrderRef: a.Order.OrderRef, Result: a.Result, Error: a.LocalError, ReceivedAt: a.FinishedAt.UTC().Format(time.RFC3339Nano)}
+		if a.Invitation != nil {
+			evidence.Child = a.Invitation.enrollment.child
+		}
 		cipher, err := s.Config.Seal("authentication:"+r.Id, evidence)
 		if err != nil {
 			return err
@@ -181,7 +190,7 @@ func (s *Service) activeAcceptance(app core.App, user *core.Record) (*core.Recor
 	if s.Config.Open("consent:"+r.Id, r.GetString("evidenceCipher"), &evidence) != nil || evidence.Method != "inAppAcceptance" || evidence.ParticipantID != user.Id || evidence.PersonalNumber != user.GetString("personalNumber") || evidence.Document != documentDTO(doc) || evidence.AuthenticationID != r.GetString("authentication") || evidence.AcceptedAt != int64(r.GetInt("acceptedAt")) {
 		return nil, errors.New("invalid consent evidence")
 	}
-	if !s.validAuthentication(app, evidence.AuthenticationID, "participant", user.GetString("personalNumber"), user.Id) {
+	if !s.validParticipantEvent(app, user, evidence.AuthenticationID) {
 		return nil, errors.New("invalid consent authentication")
 	}
 	return r, nil
@@ -219,13 +228,16 @@ func (s *Service) acceptConsent(user *core.Record, authentication string, in Acc
 			return problem(409, "consentChanged", "The consent changed. Read the current version before accepting.")
 		}
 		auth, err := tx.FindRecordById("authentications", authentication)
-		if err != nil || auth.GetString("user") != user.Id || auth.GetString("purpose") != "participant" || auth.GetString("outcome") != "accepted" || !s.now().Before(time.Unix(int64(auth.GetInt("receivedAt")), 0).Add(SessionLifetime)) {
+		if err != nil || !s.now().Before(time.Unix(int64(auth.GetInt("receivedAt")), 0).Add(SessionLifetime)) {
 			return problem(401, "sessionExpired", "Authenticate again before accepting consent.")
 		}
-		if !s.validAuthentication(tx, authentication, "participant", user.GetString("personalNumber"), user.Id) {
+		if !s.validParticipantEvent(tx, user, authentication) {
 			return problem(401, "sessionExpired", "Authenticate again before accepting consent.")
 		}
 		key := user.Id + ":" + in.RequestID
+		if auth.GetString("purpose") == "guardian" && !s.guardianEligible(tx, fresh) {
+			return problem(403, "guardianRequired", "Alla vårdnadshavare behöver först samtycka.")
+		}
 		existing, err := tx.FindFirstRecordByData("consent_acceptances", "requestKey", key)
 		if err == nil {
 			if existing.GetString("version") != in.Version || existing.GetString("documentHash") != in.DocumentHash || existing.GetInt("withdrawnAt") != 0 {

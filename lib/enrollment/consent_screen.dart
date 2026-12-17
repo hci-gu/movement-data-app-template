@@ -38,8 +38,10 @@ class ConsentScreen extends ConsumerWidget {
               ),
           ],
           if (document != null) ...[
-            const Text(
-              'Din identitet har bekräftats med BankID. Läs informationen nedan innan du bestämmer om du vill delta.',
+            Text(
+              ref.watch(sessionProvider)?.participant.guardianEnrollment == true
+                  ? 'Läs informationen och välj själv om du vill delta. Du kan tacka nej även om dina vårdnadshavare har samtyckt.'
+                  : 'Läs informationen nedan och välj själv om du vill delta.',
               style: AppTheme.body,
             ),
             const SizedBox(height: 24),

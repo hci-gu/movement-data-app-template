@@ -15,6 +15,7 @@ import (
 )
 
 var guardianRequestIDPattern = regexp.MustCompile(`^[0-9]{3}-[0-9]{3}$`)
+var studyLocation, _ = time.LoadLocation("Europe/Stockholm")
 
 func generateGuardianRequestID(app core.App) (string, error) {
 	for range 100 {
@@ -47,11 +48,11 @@ func atLeastAge(personalNumber string, now time.Time, years int) bool {
 	year, _ := strconv.Atoi(personalNumber[:4])
 	month, _ := strconv.Atoi(personalNumber[4:6])
 	day, _ := strconv.Atoi(personalNumber[6:8])
-	birth := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
-	if birth.Year() != year || int(birth.Month()) != month || birth.Day() != day || birth.After(now.UTC()) {
+	birth := time.Date(year, time.Month(month), day, 0, 0, 0, 0, studyLocation)
+	if year == 0 || birth.Year() != year || int(birth.Month()) != month || birth.Day() != day || birth.After(now) {
 		return false
 	}
-	return !now.UTC().Before(birth.AddDate(years, 0, 0))
+	return !now.Before(birth.AddDate(years, 0, 0))
 }
 
 func (s *Service) guardianRequests(app core.App, userID string) ([]*core.Record, error) {
@@ -59,6 +60,9 @@ func (s *Service) guardianRequests(app core.App, userID string) ([]*core.Record,
 }
 
 func (s *Service) guardianApproved(app core.App, request *core.Record, version string) bool {
+	if s.currentGuardianDecision(app, request, version) {
+		return true
+	}
 	user, err := app.FindRecordById("users", request.GetString("user"))
 	if err != nil {
 		return false

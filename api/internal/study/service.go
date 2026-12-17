@@ -22,15 +22,18 @@ const ResultLifetime = 10 * time.Minute
 const MaxAttempts = 1024
 
 type Service struct {
-	App      core.App
-	Config   Config
-	provider kontoapi.Provider
-	startMu  sync.Mutex
-	mu       sync.Mutex
-	attempts map[string]*Attempt
-	rateMu   sync.Mutex
-	rates    map[string]rateEntry
-	now      func() time.Time
+	enrollmentMu sync.Mutex
+	enrollments  map[string]*childEnrollment
+	invitations  map[string]*enrollmentGuardian
+	App          core.App
+	Config       Config
+	provider     kontoapi.Provider
+	startMu      sync.Mutex
+	mu           sync.Mutex
+	attempts     map[string]*Attempt
+	rateMu       sync.Mutex
+	rates        map[string]rateEntry
+	now          func() time.Time
 }
 type Document struct {
 	ID           string `json:"id"`
@@ -40,10 +43,13 @@ type Document struct {
 	DocumentHash string `json:"documentHash"`
 }
 type StartInput struct {
-	ClientSecret string `json:"clientSecret"`
-	Mode         string `json:"mode"`
+	PersonalNumber string `json:"personalNumber"`
+	ClientSecret   string `json:"clientSecret"`
+	Mode           string `json:"mode"`
 }
 type Attempt struct {
+	ExpectedParticipant                           string
+	Invitation                                    *enrollmentGuardian
 	IdentityMapping                               *testidentity.Mapping
 	ExpectedGuardian                              string
 	mu                                            sync.Mutex
@@ -144,6 +150,7 @@ func (s *Service) Start(ctx context.Context, in StartInput, ip string) (*Attempt
 		return nil, err
 	}
 	a := &Attempt{ID: id, SecretHash: hash(in.ClientSecret), InputHash: fingerprint, Purpose: "participant", Mode: in.Mode, IP: ip, Nonce: randomSecret(), Status: "pending", StartedAt: s.now(), ExpiresAt: s.now().Add(AttemptLifetime)}
+	a.ExpectedParticipant = in.PersonalNumber
 	return s.startOrder(ctx, a)
 }
 

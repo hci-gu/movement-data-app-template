@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:research_steps_template/enrollment/entry_gateway.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -70,6 +71,7 @@ class Harness {
     );
     container = ProviderContainer(
       overrides: [
+        enrollmentRouteProvider.overrideWithValue((_) async => false),
         sessionStoreProvider.overrideWithValue(sessions),
         sessionGatewayProvider.overrideWithValue(sessionApi),
         consentReviewGatewayProvider.overrideWithValue(
@@ -289,8 +291,13 @@ void main() {
         final h = Harness();
         await h.mount(tester);
         await h.preview(tester, 'introduction');
-        expect(find.text('Fortsätt med BankID'), findsOneWidget);
-        await tap(tester, 'Fortsätt med BankID');
+        expect(find.text('Fortsätt till personnummer'), findsOneWidget);
+        await tap(tester, 'Fortsätt till personnummer');
+        await tester.enterText(
+          find.byType(CupertinoTextField),
+          '19800501-1234',
+        );
+        await tap(tester, 'Fortsätt');
         expect(find.text(bankid.document.text), findsNothing);
         h.sessionApi.participant = const Participant(
           id: 'u',
@@ -425,27 +432,26 @@ void main() {
       await h.close(tester);
     },
   );
-  testWidgets(
-    'limited step history requires a choice before upload',
-    (tester) async {
-      final h = Harness();
-      h.sessions.value = grant();
-      final samples = h.reader.result.samples;
-      h.reader.result = HealthRead(true, samples, limitedAccess: true);
-      await h.mount(tester);
-      await tester.tap(find.byKey(const ValueKey('show-step-upload')));
-      await tester.pumpAndSettle();
-      await tap(tester, 'Hämta rörelsedata');
-      await tap(tester, 'Skicka rörelsedata');
-      expect(find.text('Begränsad steghistorik'), findsOneWidget);
-      await tap(tester, 'Avbryt');
-      expect(h.container.read(stepsProvider).completed, false);
-      await tap(tester, 'Skicka rörelsedata');
-      await tap(tester, 'Skicka tillgänglig data');
-      expect(h.container.read(stepsProvider).completed, true);
-      await h.close(tester);
-    },
-  );
+  testWidgets('limited step history requires a choice before upload', (
+    tester,
+  ) async {
+    final h = Harness();
+    h.sessions.value = grant();
+    final samples = h.reader.result.samples;
+    h.reader.result = HealthRead(true, samples, limitedAccess: true);
+    await h.mount(tester);
+    await tester.tap(find.byKey(const ValueKey('show-step-upload')));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Hämta rörelsedata');
+    await tap(tester, 'Skicka rörelsedata');
+    expect(find.text('Begränsad steghistorik'), findsOneWidget);
+    await tap(tester, 'Avbryt');
+    expect(h.container.read(stepsProvider).completed, false);
+    await tap(tester, 'Skicka rörelsedata');
+    await tap(tester, 'Skicka tillgänglig data');
+    expect(h.container.read(stepsProvider).completed, true);
+    await h.close(tester);
+  });
   testWidgets(
     'denied, empty and failed uploads leave questionnaires accessible',
     (tester) async {

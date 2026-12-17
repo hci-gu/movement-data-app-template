@@ -10,9 +10,9 @@ content, and leave space between explanations and actions. Use factual,
 source-backed copy and the [delivery readiness requirements](workflow.md#delivery-readiness);
 unfinished setup must never become an invented closed-study screen.
 
-The journey is **Introduction → BankID identity → Consent → Home checklist → Done**.
-Home lists enabled questionnaires and step upload in either task order. Guardian
-approval is a conditional prerequisite on home. Information, guardian links and
+The journey is **Introduction → Personal number → Participant or guardian BankID → Participant consent → Home checklist → Done**.
+Younger children receive individual guardian links before their own consent.
+Home lists enabled questionnaires and step upload in either task order. Information and
 step charts use optional sheets. The account menu includes consent and withdrawal.
 
 | Change | Start here | Related work |
@@ -54,8 +54,10 @@ as consent. Consent and guardian authorization remain server-enforced. Guardian 
 refreshes verified session facts; confirmed withdrawal invalidates the session.
 Session changes dispose feature state, cancel pending chunks and prevent late
 reads/uploads from marking completion. Participant detail sheets dismiss.
-Age-based decisions use the verified BankID personal number on the backend;
-do not add a participant age-group toggle or birth-date question for routing.
+Age-based routing uses the patient's entered personal number on the backend.
+Self-consenting patients verify that number with BankID. Younger children use
+the supervised guardian flow described below.
+Keep the age calculation on the backend.
 See [age and consent routing](workflow.md#age-and-consent-routing) when adapting
 thresholds or selecting age-specific consent documents.
 

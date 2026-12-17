@@ -54,6 +54,11 @@ class DemoPreviewState extends State<DemoPreview> {
   Future<void> _open() async {
     try {
       // Give async gateway/controller loads a bounded number of frames.
+      if (widget.runtime.preview.path == '/introduction/child') {
+        widget.runtime.container
+            .read(routerProvider)
+            .go('/introduction/child', extra: '20200101-1234');
+      }
       for (var i = 0; i < 4 && mounted; i++) {
         await _frame();
       }

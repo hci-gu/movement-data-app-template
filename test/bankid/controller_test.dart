@@ -35,8 +35,13 @@ void main() {
     'authentication starts without consent; return links only poll owned attempts',
     () async {
       await controller.initialize();
-      await controller.start('sameDevice');
-      expect(gateway.starts.single.keys.toSet(), {'clientSecret', 'mode'});
+      await controller.start('sameDevice', personalNumber: '19800101-0126');
+      expect(gateway.starts.single.keys.toSet(), {
+        'clientSecret',
+        'mode',
+        'personalNumber',
+      });
+      expect(gateway.starts.single['personalNumber'], '19800101-0126');
       expect(launches, hasLength(1));
       final before = gateway.statuses;
       await controller.handleReturn(

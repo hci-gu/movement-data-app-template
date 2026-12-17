@@ -398,6 +398,7 @@ class DemoRuntime {
       gender: preview.gender,
       guardianRequired: preview.guardian,
       consentRequired: preview.state.startsWith('consent'),
+      guardianEnrollment: preview.state == 'consent-child',
     );
     final credentials = MemoryCredentials();
     final sessions = DemoSessionGateway(participant);
@@ -416,6 +417,21 @@ class DemoRuntime {
             ..interceptors.add(
               InterceptorsWrapper(
                 onRequest: (options, handler) {
+                  if (options.path == '/api/enrollment/guardians') {
+                    handler.resolve(
+                      Response(
+                        requestOptions: options,
+                        data: {
+                          'credential': 'demo',
+                          'links': [
+                            'https://example.invalid/first',
+                            'https://example.invalid/second',
+                          ],
+                        },
+                      ),
+                    );
+                    return;
+                  }
                   blockedRequests++;
                   handler.reject(
                     DioException(

@@ -112,7 +112,7 @@ if the study requires distinct participant/guardian texts or a different consent
 process, adapt that flow before use.
 
 Follow [Age and consent routing](#age-and-consent-routing) when adapting these
-audiences; age comes from BankID, without a participant age-group selector.
+audiences. Enrollment begins with the patient's personal number.
 
 Extract the agreed consent into a UTF-8 text file, for example
 `deploy/consent/study-consent.txt`. Check extraction for missing paragraphs,
@@ -174,21 +174,16 @@ For age testing with real BankID, use optional
 mapping replaces the verified personal number for study rules; an unmapped
 identity uses its real number. Guardians may use real numbers without mappings.
 
-Determine participant age on the backend from the personal number in the
-successful KontoAPI authentication result (`personalNumber:givenName:surname`).
-Use that identity to apply the study's age thresholds and guardian requirements.
-Do not ask participants whether they are under 15, under 18, or in another age
-group, or ask for their birth date to establish those facts. The app follows the
-backend's verified consent/guardian state; a client-supplied age or toggle must
-never determine access.
+The backend validates the entered participant personal number and routes by
+Swedish calendar age. From the 15th birthday, require a matching participant
+BankID identity. For a younger child, each guardian authenticates with their own
+BankID and accepts on a separate browser link in the supervised office. The
+child's app then receives a restricted session and asks for explicit acceptance.
+The patient and each adult are distinct actors in the stored evidence.
+One previously linked adult can confirm a returning child's login while every
+required approval and the child's consent are current. Sessions last two hours.
 
-The template already does this for its under-18 guardian requirement. Adapt the
-threshold to the study requirements in `context/` when needed, keeping the
-decision on the backend. Verify identities on both sides of the threshold and
-on the relevant birthday.
-
-For a new participant, verified age becomes available when BankID completes.
-The template then presents its shared consent document for explicit acceptance.
+The template currently presents its shared consent document for explicit acceptance.
 If a study requires age-specific participant or guardian texts, select them using
 that verified identity and adapt the shared-document model before use. Keep the
 acceptance tied to the exact displayed text and version. KontoAPI authentication

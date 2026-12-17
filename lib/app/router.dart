@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../enrollment/bankid/controller.dart';
 import '../enrollment/login_screen.dart';
+import '../enrollment/entry_screen.dart';
 import '../enrollment/consent_receipt_screen.dart';
 import '../enrollment/consent_screen.dart';
 import '../questionnaires/questionnaire_screen.dart';
@@ -29,7 +30,12 @@ String? participantRedirect({
   bool consentRequired = false,
 }) {
   if (!ready) return path == '/loading' ? null : '/loading';
-  final public = path == '/introduction' || path == '/introduction/login';
+  final public = const {
+    '/introduction',
+    '/introduction/login',
+    '/introduction/enroll',
+    '/introduction/child',
+  }.contains(path);
   if (!signedIn) {
     return public
         ? null
@@ -89,7 +95,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/introduction/login',
         name: 'login',
-        builder: (_, _) => const LoginScreen(),
+        builder: (_, state) =>
+            LoginScreen(personalNumber: state.extra as String?),
+      ),
+      GoRoute(
+        path: '/introduction/enroll',
+        name: 'enroll',
+        builder: (_, _) => const EnrollmentEntry(),
+      ),
+      GoRoute(
+        path: '/introduction/child',
+        name: 'child',
+        builder: (_, state) => EnrollmentEntry(child: state.extra as String?),
       ),
       GoRoute(
         path: '/home',
